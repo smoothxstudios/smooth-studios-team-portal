@@ -2372,3 +2372,29 @@ button { cursor: pointer; }
 .team-rental-start form { display: grid; gap: .5rem; min-width: 0; }
 .team-rental-start input { width: 100%; min-width: 0; box-sizing: border-box; padding: .625em; border: 1px solid var(--border); border-radius: .625em; background: var(--background); color: var(--foreground); font: inherit; }
 .team-rental-start-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+
+
+/* Booking type is separate from response status and staff colors. */
+.booking-type-badge, .booking-type-mark {
+  --booking-type-ink: #475569;
+  --booking-type-fill: #eef1f5;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; vertical-align: middle; color: var(--booking-type-ink);
+  background: var(--booking-type-fill);
+}
+.booking-type-badge {
+  gap: .375rem; width: fit-content; max-width: 100%; padding: .3rem .65rem;
+  border-radius: 999px; font-size: .875rem; font-weight: 650; line-height: 1.35;
+  text-align: left; white-space: normal;
+}
+.booking-type-badge > svg, .booking-type-mark > svg { flex: 0 0 auto; }
+.booking-type-mark { width: 1.5rem; height: 1.5rem; border-radius: .375rem; }
+.booking-type-rental { --booking-type-ink: #1d4ed8; --booking-type-fill: #eaf2ff; }
+.booking-type-photoshoot { --booking-type-ink: #7e22ce; --booking-type-fill: #f5ebff; }
+.dark .booking-type-rental { --booking-type-ink: #a8caff; --booking-type-fill: #20375b; }
+.dark .booking-type-photoshoot { --booking-type-ink: #e1b6ff; --booking-type-fill: #44265b; }
+.dark .booking-type-other { --booking-type-ink: #cbd5e1; --booking-type-fill: #303b4c; }
+.booking-type-key { display: flex; flex-wrap: wrap; gap: .5rem; padding: .625rem .75rem; }
+.appointment-detail > header > .booking-type-badge, .agenda-work-title > .booking-type-badge { margin-bottom: .5rem; }
+.offer-overview > .booking-type-badge { margin: .5rem 0; }
+.calendar-month-event > .booking-type-mark, .calendar-event-title > .booking-type-mark { flex-shrink: 0; }

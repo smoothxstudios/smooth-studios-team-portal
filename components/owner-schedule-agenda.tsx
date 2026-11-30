@@ -1,4 +1,5 @@
 "use client";
+import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { IncludeInactive, useTeamRoster } from "@/components/team-roster";
 import { AppSelect } from "@/components/ui/app-controls";
 import { PersonAvatar } from "@/components/team-profile";
@@ -107,7 +108,7 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
         <div className="agenda-time"><Clock3 size={15} aria-hidden="true" /><span>{studioLocal(item.start).slice(0, 10) < day && <small>From {shortDate(item.start)} · </small>}{timeRange(item)}</span></div>
         <span className={`agenda-status ${item.status}`}>{item.status === "unassigned" ? "Unassigned" : item.status === "pending" ? "Pending response" : <><Check size={14} aria-hidden="true" />Confirmed</>}</span>
       </div>
-      <div className="agenda-work-title"><h4>{item.customer || item.title}</h4>{item.customer && <p>{item.title}</p>}{!item.appointment && <small>Assignment</small>}</div>
+      <div className="agenda-work-title">{item.appointment && <BookingTypeBadge booking={item.appointment} />}<h4>{item.customer || item.title}</h4>{item.customer && <p>{item.title}</p>}{!item.appointment && <small>Assignment</small>}</div>
       {item.appointment && !item.confirmations.length && Date.parse(item.start) > now && <RentalSuggestions period={item.appointment} schedule={schedule} />}
       <div className="agenda-staff">
         {item.confirmations.length > 0 && <ul className="agenda-guests" aria-label="Employee confirmations">{item.confirmations.map(person => <Confirmation person={person} key={person.employeeId} busy={busy} onRemove={item.appointment && canRemoveRentalStaff(item.appointment) ? () => setRemoving({ appointmentId: item.appointment!.id, employeeId: person.employeeId }) : undefined} />)}</ul>}

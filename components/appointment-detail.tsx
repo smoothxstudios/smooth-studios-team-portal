@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useState, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { CalendarAssignmentStatus } from "@/components/calendar-assignment-statu
 import { type TeamAssignment, type TeamAppointment } from "@/lib/team-api";
 import type { WorkEntry } from "@/lib/schedule-calendar-types";
 import { canRemoveRentalStaff } from "@/lib/rental-staff.mjs";
+import { bookingType } from "@/lib/booking-type.mjs";
 import { assignmentResponseLabel } from "@/lib/calendar-invitations.mjs";
 import { appointmentBalance } from "@/lib/daily-actions.mjs";
 import { formatDate, formatTime, dollars } from "@/lib/dashboard-presentation";
@@ -24,16 +26,17 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
 }) {
   const [removing, setRemoving] = useState<string | null>(null);
   const appointment = item.appointment;
+  const isRental = appointment && bookingType(appointment).id === "rental";
   const balance = appointment ? appointmentBalance(appointment) : null;
   const live = item.assignments.filter(offer => ["pending", "accepted"].includes(offer.status));
   const canRemove = isOwner && canRemoveRentalStaff(appointment);
   const calendarOnly = item.confirmations.filter(person => !live.some(offer => offer.employeeId === person.employeeId));
   const previous = item.assignments.filter(offer => !["pending", "accepted"].includes(offer.status));
   return <div className="appointment-detail">
-    <header><h2>{item.customer || item.title}</h2>{item.customer && <p>{item.title}</p>}<p>{formatDate(item.start)} · {formatTime(item.start)}–{formatTime(item.end)}{formatDate(item.start) !== formatDate(item.end) ? ` · ends ${formatDate(item.end)}` : ""}</p></header>
+    <header>{appointment && <BookingTypeBadge booking={appointment} />}<h2>{item.customer || item.title}</h2>{item.customer && <p>{item.title}</p>}<p>{formatDate(item.start)} · {formatTime(item.start)}–{formatTime(item.end)}{formatDate(item.start) !== formatDate(item.end) ? ` · ends ${formatDate(item.end)}` : ""}</p></header>
     <div className="schedule-dialog-feedback">{feedback}</div>
-    {appointment && <section><h3>Rental details</h3><RentalDescription details={appointment.rentalDetails} showHeading={false} />
-      <dl className="appointment-balance"><div><dt>Rental price</dt><dd>{dollars(appointment.priceCents, true)}</dd></div><div><dt>{balance!.label}</dt><dd>{balance!.remaining === null ? (isOwner ? "Unconfirmed" : "Confirm with Smooth") : dollars(balance!.remaining, true)}</dd></div></dl>
+    {appointment && <section><h3>{isRental ? "Rental details" : "Booking details"}</h3><RentalDescription details={appointment.rentalDetails} showHeading={false} emptyMessage={isRental ? undefined : "No additional details were included in the booking."} />
+      <dl className="appointment-balance"><div><dt>{isRental ? "Rental price" : "Booking price"}</dt><dd>{dollars(appointment.priceCents, true)}</dd></div><div><dt>{balance!.label}</dt><dd>{balance!.remaining === null ? (isOwner ? "Unconfirmed" : "Confirm with Smooth") : dollars(balance!.remaining, true)}</dd></div></dl>
       {isOwner && onPayment && !appointment.fullyPaid && <Button variant="outline" onClick={() => onPayment(appointment.id)}>Review payment</Button>}
     </section>}
     <section><div className="appointment-section-heading"><h3>Assigned people</h3>{isOwner && appointment && <Button disabled={busy} variant="outline" onClick={() => onAssign(appointment.id)}><Plus size={16} />{item.confirmations.length ? "Add person" : "Assign person"}</Button>}</div>

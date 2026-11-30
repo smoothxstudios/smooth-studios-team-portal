@@ -1,4 +1,5 @@
 "use client";
+import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useMemo, type Dispatch, type SetStateAction } from "react";
 import { Bell, CalendarDays, Check, UserMinus, X } from "lucide-react";
 import { PersonAvatar } from "@/components/team-profile";
@@ -6,6 +7,7 @@ import { CalendarAssignmentStatus } from "@/components/calendar-assignment-statu
 import { RentalDescription } from "@/components/rental-description";
 import { ScheduleConfirmation } from "@/components/schedule-confirmation";
 import { Button } from "@/components/ui/button";
+import { bookingType } from "@/lib/booking-type.mjs";
 import { rentalAlertTargetId } from "@/lib/alert-target.mjs";
 import { assignmentConflicts, hasConflictOverride } from "@/lib/team-schedule.mjs";
 import { unapprovedAssignmentConflicts } from "@/lib/assignment-conflict-review.mjs";
@@ -25,13 +27,15 @@ export function AssignmentOffer({ item, compact = false, onRemove, schedule, isH
     const appointment = useMemo(() => schedule?.appointments.find(a => a.id === item.appointmentId), [schedule?.appointments, item.appointmentId]);
     const busyConflicts = useMemo(() => schedule ? assignmentConflicts(item.employeeId, item, schedule.blocks, schedule.assignments, schedule.appointments, item.id) : [], [schedule, item]);
     const blockingConflicts = useMemo(() => schedule ? unapprovedAssignmentConflicts(item.employeeId, item, schedule.blocks, schedule.assignments, schedule.appointments, item.id) : [], [schedule, item]);
+    const type = bookingType(appointment ?? item);
     const conflictApproved = hasConflictOverride(item) || (busyConflicts.length > 0 && blockingConflicts.length === 0);
     return <article className={`schedule-offer${compact ? "" : " offer-full"}`} key={item.id}>
       <div className="offer-overview"><div className="schedule-row">{(!isHome || isOwner) && <span className="offer-person"><PersonAvatar personId={item.employeeId} /><strong>{personName(item.employeeId)}</strong></span>}<span className={`schedule-status ${item.status}`}>{item.completedAt ? "Completed" : item.status === "pending" && !future(item.start) ? "Needs Smooth’s review" : !isOwner && item.status === "pending" ? "Awaiting your response" : item.status === "accepted" && item.ownerConfirmation ? "Confirmed by Smooth" : item.status === "pending" ? "Awaiting response" : item.status === "accepted" ? "Accepted in app" : item.status}</span></div>
+      {!compact && item.appointmentId && <BookingTypeBadge booking={appointment ?? item} />}
       {!compact && <h3>{appointment?.customer || appointment?.title || item.title}</h3>}
       {!compact && appointment?.customer && <p className="offer-rental-title">{appointment.title}</p>}
       {!compact && <p className="offer-time"><CalendarDays size={15} /> {date(item.start)} · {time(item.start)}–{time(item.end)}</p>}
-      {!compact && (!home || !item.appointmentId) && <p className="schedule-small">{item.appointmentId ? "Rental assignment" : item.taskPay ? `Shift · ${money(item.taskPay.amountCents)} total${item.taskPay.type === "hourly" ? ` (${money(item.taskPay.rateCents)}/hr)` : " flat"}` : "Shift · confirm pay with Smooth"}</p>}
+      {!compact && (!home || !item.appointmentId) && <p className="schedule-small">{item.appointmentId ? `${type.label} · team assignment` : item.taskPay ? `Shift · ${money(item.taskPay.amountCents)} total${item.taskPay.type === "hourly" ? ` (${money(item.taskPay.rateCents)}/hr)` : " flat"}` : "Shift · confirm pay with Smooth"}</p>}
       {!compact && !home && appointment && /studio.*rental|rental.*studio/i.test(appointment.title) && <RentalDescription details={appointment.rentalDetails} />}
       {item.completedAt && <p className="schedule-success">Completed · Earnings added to Payouts.</p>}
       {item.taskPay && !item.completedAt && <p className="schedule-small">Pay is earned after Smooth confirms the completed shift.</p>}
@@ -45,7 +49,7 @@ export function AssignmentOffer({ item, compact = false, onRemove, schedule, isH
         {isOwner && item.status === "pending" && future(item.start) && <Button disabled={busy || needsRefresh} variant="outline" onClick={() => void remindAssignment(item)}><Bell size={16} />{busy ? "Sending…" : "Remind"}</Button>}
         {!compact && onChecklist && item.appointmentId && item.status === "accepted" && /studio.*rental|rental.*studio/i.test(item.title) && <Button variant="outline" onClick={() => setDetailId(rentalAlertTargetId(item.appointmentId!))}>Open rental & checklist</Button>}
         {!isOwner && item.status === "pending" && future(item.start) && <>
-          <Button disabled={busy || needsRefresh || (blockingConflicts.length > 0)} onClick={() => void mutate(`/assignments/${item.id}`, { status: "accepted" })}><Check size={16} />{busy ? "Saving…" : item.appointmentId ? "Accept rental" : "Accept Shift"}</Button>
+          <Button disabled={busy || needsRefresh || (blockingConflicts.length > 0)} onClick={() => void mutate(`/assignments/${item.id}`, { status: "accepted" })}><Check size={16} />{busy ? "Saving…" : item.appointmentId ? (type.id === "rental" ? "Accept rental" : type.id === "photoshoot" ? "Accept package" : "Accept booking") : "Accept Shift"}</Button>
           <Button disabled={busy || needsRefresh} variant="outline" onClick={() => setConfirm({ path: `/assignments/${item.id}`, method: "POST", data: { status: "declined" }, description: `Decline ${item.title} on ${date(item.start)}? Smooth will see your response.` })}><X size={16} />Decline</Button>
         </>}
         {isOwner && ["pending", "accepted"].includes(item.status) && future(item.start) && busyConflicts.length > 0 && !conflictApproved && <Button disabled={busy || needsRefresh} variant="outline" onClick={() => setConfirm({ path: `/assignments/${item.id}`, method: "POST", data: { overrideConflicts: true }, description: `Allow ${personName(item.employeeId)} to accept ${item.title} despite the recorded conflicts for ${date(item.start)} at ${time(item.start)}? Their acceptance is still required. Changing the appointment time clears this approval.` })}>Allow time conflict</Button>}

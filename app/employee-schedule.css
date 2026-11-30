@@ -14,7 +14,7 @@
 .employee-week-items { display: grid; gap: 8px; }
 .employee-week-entry { display: grid; gap: 5px; width: 100%; min-width: 0; margin: 0; padding: 12px; border: 0; border-radius: var(--app-field-radius); background: var(--background); text-align: left; overflow-wrap: anywhere; }
 .employee-week-entry strong { color: var(--foreground); font-size: 14px; font-weight: 600; line-height: 1.4; }
-.employee-week-entry > span:not(.employee-work-status), .employee-week-entry small { color: var(--muted-foreground); font-size: 12px; line-height: 1.4; }
+.employee-week-entry > span:not(.employee-work-status):not(.booking-type-badge), .employee-week-entry small { color: var(--muted-foreground); font-size: 12px; line-height: 1.4; }
 .employee-week-booking { cursor: pointer; transition: opacity 120ms ease-out; }
 .employee-week-booking:active { opacity: .7; }
 .employee-week-booking:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
@@ -67,4 +67,11 @@
 @media (min-width: 375px) and (max-width: 640px) {
   .employee-attention .offer-response > .schedule-actions, .employee-offers-panel .offer-response > .schedule-actions { display: flex; flex-wrap: nowrap; }
   .employee-attention .offer-response > .schedule-actions > button, .employee-offers-panel .offer-response > .schedule-actions > button { width: auto; flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
+}
+
+/* Keep booking action words intact when the package label needs a second line. */
+@media (max-width: 640px) {
+  .offer-response > .schedule-actions > .app-button[data-slot="button"][data-size] {
+    padding-inline: 8px; overflow-wrap: normal; word-break: normal;
+  }
 }

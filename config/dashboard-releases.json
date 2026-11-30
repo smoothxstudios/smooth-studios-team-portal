@@ -1,6 +1,24 @@
 {
-  "currentVersion": "2.54.2",
+  "currentVersion": "2.54.3",
   "releases": [
+    {
+      "id": "2026-11-30-booking-type-labels",
+      "version": "2.54.3",
+      "date": "2026-11-30",
+      "category": "Appearance",
+      "title": "Rentals and photoshoots at a glance",
+      "changes": [
+        "Blue studio labels identify Studio Rentals; purple camera labels identify Photoshoot Packages across Home, offers, Schedule, and Appointment details.",
+        "The compact calendar includes matching icons and a key. Photoshoot offers and detail buttons use booking-specific wording."
+      ],
+      "employee": {
+        "title": "Clear booking types",
+        "changes": [
+          "Look for the blue Studio Rental label or purple Photoshoot Package label on Home, offers, Schedule, and booking details.",
+          "Photoshoot offers say Accept package. Acceptance and payment status remain separate from booking type."
+        ]
+      }
+    },
     {
       "id": "2026-11-24-appointment-staff-corrections",
       "version": "2.54.2",

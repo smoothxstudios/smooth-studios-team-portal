@@ -1,11 +1,13 @@
 "use client";
 
+import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import type { ScheduleEntry, ScheduleView } from "@/lib/schedule-calendar-types";
 import { calendarDayLayout, calendarMonth, moveCalendarMonth } from "@/lib/schedule-calendar.mjs";
 import { agendaOnDay } from "@/lib/schedule-agenda.mjs";
 import { STUDIO_ZONE, TEAM, studioLocal } from "@/lib/team-schedule.mjs";
+import { bookingType } from "@/lib/booking-type.mjs";
 import { assignmentResponseLabel } from "@/lib/calendar-invitations.mjs";
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -19,7 +21,7 @@ function responseLabel(item: ScheduleEntry) {
   if (item.kind !== "work") return item.kind === "block" ? "Blocked" : "Prefers to work";
   return item.confirmations.length ? item.confirmations.map(person => `${personName(person.employeeId)}: ${assignmentResponseLabel(person)}`).join("; ") : "Unassigned";
 }
-const eventLabel = (item: ScheduleEntry) => `${title(item)}. ${time(item.start)}–${time(item.end)}. ${responseLabel(item)}. Open details.`;
+const eventLabel = (item: ScheduleEntry) => `${item.kind === "work" && item.appointment ? `${bookingType(item.appointment).label}. ` : ""}${title(item)}. ${time(item.start)}–${time(item.end)}. ${responseLabel(item)}. Open details.`;
 function EventStatus({ item }: { item: ScheduleEntry }) {
   if (item.kind !== "work") return null;
   return item.status === "confirmed" ? <span className="calendar-event-check" aria-hidden="true">✅</span> : item.status === "pending" ? <Clock3 className="calendar-event-pending" size={14} aria-hidden="true" /> : null;
@@ -51,7 +53,7 @@ function MonthGrid({ days, selectedDay, today, entries, onDay, onEvent }: {
       const outside = day.slice(0, 7) !== selectedDay.slice(0, 7);
       return <section className={`calendar-month-day${outside ? " outside" : ""}${day === today ? " is-today" : ""}`} key={day} aria-label={label(day)}>
         <button className="calendar-month-date" type="button" aria-current={day === today ? "date" : undefined} aria-label={`Open ${label(day)}, ${items.length} events`} onClick={() => onDay(day)}>{Number(day.slice(-2)) === 1 && <small>{new Date(`${day}T12:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })}</small>}<span>{Number(day.slice(-2))}</span></button>
-        <div className="calendar-month-events">{items.slice(0, 3).map(item => <button className={`calendar-month-event ${item.kind}`} type="button" key={item.id} style={{ "--calendar-event-color": color(item) } as CSSProperties} aria-label={eventLabel(item)} onClick={() => onEvent(item, day)}><EventStatus item={item} /><span>{time(item.start)} · {title(item)}</span></button>)}{items.length > 3 && <button type="button" className="calendar-month-more" onClick={() => onDay(day)}>+{items.length - 3} more</button>}</div>
+        <div className="calendar-month-events">{items.slice(0, 3).map(item => <button className={`calendar-month-event ${item.kind}`} type="button" key={item.id} style={{ "--calendar-event-color": color(item) } as CSSProperties} aria-label={eventLabel(item)} onClick={() => onEvent(item, day)}>{item.kind === "work" && item.appointment && <BookingTypeBadge booking={item.appointment} iconOnly />}<EventStatus item={item} /><span>{time(item.start)} · {title(item)}</span></button>)}{items.length > 3 && <button type="button" className="calendar-month-more" onClick={() => onDay(day)}>+{items.length - 3} more</button>}</div>
         {items.length > 0 && <button type="button" className="calendar-month-count" aria-label={`View ${items.length} events on ${label(day)}`} onClick={() => onDay(day)}><span aria-hidden="true">{items.slice(0, 3).map(item => <i key={item.id} style={{ background: color(item) }} />)}</span><strong>{items.length}</strong><small>{items.length === 1 ? "event" : "events"}</small></button>}
       </section>;
     })}</div>
@@ -83,7 +85,7 @@ function TimeGrid({ days, today, now, entries, onDay, onEvent }: {
             const { item } = segment;
             const minutes = segment.displayEnd - segment.startMinute;
             return <button type="button" key={item.id} className={`calendar-time-event ${item.kind}${minutes < 50 ? " compact" : ""}`} style={{ top: segment.startMinute * 1.2, height: minutes * 1.2, left: `calc(${segment.column / segment.columns * 100}% + 2px)`, width: `calc(${100 / segment.columns}% - 4px)`, "--calendar-event-color": color(item) } as CSSProperties} aria-label={eventLabel(item)} onClick={() => onEvent(item, day)}>
-              <span className="calendar-event-title"><EventStatus item={item} /><strong>{title(item)}</strong></span>
+              <span className="calendar-event-title">{item.kind === "work" && item.appointment && <BookingTypeBadge booking={item.appointment} iconOnly />}<EventStatus item={item} /><strong>{title(item)}</strong></span>
               <span className="calendar-event-time">{segment.continuesBefore ? "Continued · " : ""}{time(item.start)}–{time(item.end)}{segment.continuesAfter ? " · continues" : ""}</span>
               {minutes >= 75 && <span className="calendar-event-people">{item.kind === "work" ? item.employeeIds.length ? item.employeeIds.map(personName).join(", ") : "Unassigned" : item.kind === "block" ? "Blocked" : "Prefers to work"}</span>}
             </button>;
@@ -101,7 +103,7 @@ export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, ent
 }) {
   return <div className={`owner-full-calendar ${view}`}>
     {view !== "month" && <MiniMonth selectedDay={selectedDay} today={today} entries={monthEntries} onDay={onDay} onNavigate={onNavigate} />}
-    <div className="calendar-main">{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
+    <div className="calendar-main"><div className="booking-type-key" aria-label="Booking types"><BookingTypeBadge booking={{ title: "Studio Rental" }} /><BookingTypeBadge booking={{ title: "Photoshoot Package" }} /></div>{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
       {!entries.length && <p className="calendar-grid-empty"><CalendarDays size={16} aria-hidden="true" />No matching events in these dates.</p>}
     </div>
   </div>;
