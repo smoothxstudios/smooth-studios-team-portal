@@ -2398,3 +2398,19 @@ button { cursor: pointer; }
 .appointment-detail > header > .booking-type-badge, .agenda-work-title > .booking-type-badge { margin-bottom: .5rem; }
 .offer-overview > .booking-type-badge { margin: .5rem 0; }
 .calendar-month-event > .booking-type-mark, .calendar-event-title > .booking-type-mark { flex-shrink: 0; }
+
+
+.booking-type-filter { align-items: center; }
+.booking-type-filter > button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; max-width: 100%; padding: .25rem .55rem;
+  border: 2px solid transparent; border-radius: 999px;
+  color: var(--muted-foreground); background: var(--secondary);
+  font-size: .875rem; line-height: 1.35; font-weight: 600; cursor: pointer;
+}
+.booking-type-filter > button[aria-pressed="true"] { border-color: currentColor; color: var(--foreground); }
+.booking-type-filter > .booking-type-rental[aria-pressed="true"],
+.booking-type-filter > .booking-type-photoshoot[aria-pressed="true"] { color: var(--booking-type-ink); background: var(--booking-type-fill); }
+.booking-type-filter > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.booking-type-filter > button:active { opacity: .75; }
+.booking-type-filter .booking-type-badge { padding: .15rem .25rem; background: transparent; }

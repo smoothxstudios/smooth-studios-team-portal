@@ -60,3 +60,45 @@ test('standalone studio shifts do not acquire booking badges or package acceptan
   assert.doesNotMatch(html, /booking-type-badge|Accept package/);
   assert.match(html, /Accept Shift/);
 });
+
+const { matchesBookingType, scheduleBookingMatchesType } = await import('../lib/booking-type.mjs');
+const { buildScheduleAgenda, agendaMatchesStatus } = await import('../lib/schedule-agenda.mjs');
+const { BookingTypeFilter } = loadDashboardModule('components/booking-type-filter.tsx');
+
+test('type filtering excludes other bookings, shifts and availability while All preserves every entry', () => {
+  const entries = [
+    { id: 'rent', kind: 'work', appointment: { title: 'Christmas Studio Rental' } },
+    { id: 'photo', kind: 'work', appointment: { title: 'Christmas Photoshoot Package' } },
+    { id: 'video', kind: 'work', appointment: { title: 'Graduation Hype Video' } },
+    { id: 'shift', kind: 'work', title: 'Prepare Photoshoot Set', assignments: [{ appointmentId: null }] },
+    { id: 'block', kind: 'block', title: 'Studio Rental' },
+    { id: 'orphan', kind: 'work', title: 'Studio B Rental', assignments: [{ appointmentId: 'missing' }] },
+  ];
+  assert.deepEqual(entries.filter(e => scheduleBookingMatchesType(e, 'rental')).map(e => e.id), ['rent', 'orphan']);
+  assert.deepEqual(entries.filter(e => scheduleBookingMatchesType(e, 'photoshoot')).map(e => e.id), ['photo']);
+  assert.deepEqual(entries.filter(e => scheduleBookingMatchesType(e, 'all')), entries);
+  assert.equal(matchesBookingType(null, 'photoshoot'), false);
+});
+
+test('booking type combines with schedule search, teammate and staffing filters', () => {
+  const rentals = [
+    { ...booking, id: 'rental', title: 'Studio A Rental', customer: 'Keep Client', acceptedEmployeeIds: ['rayne'] },
+    { ...booking, id: 'photo', title: 'Christmas Photoshoot Package', customer: 'Keep Client', acceptedEmployeeIds: ['rayne'] },
+    { ...booking, id: 'other-person', title: 'Christmas Photoshoot Package', customer: 'Keep Client', acceptedEmployeeIds: ['jordyn'] },
+    { ...booking, id: 'other-client', title: 'Christmas Photoshoot Package', customer: 'Different Client', acceptedEmployeeIds: ['rayne'] },
+  ];
+  const entries = buildScheduleAgenda({ appointments: rentals, assignments: [], blocks: [] }, { from: start, to: end, employeeId: 'rayne', query: 'Keep' });
+  const typed = entries.filter(e => scheduleBookingMatchesType(e, 'photoshoot'));
+  assert.deepEqual(typed.map(e => e.appointment.id), ['photo']);
+  assert.equal(typed.filter(e => agendaMatchesStatus(e, 'confirmed', 'rayne')).length, 1);
+  assert.equal(typed.filter(e => agendaMatchesStatus(e, 'pending', 'rayne')).length, 0);
+  assert.equal(entries.filter(e => scheduleBookingMatchesType(e, 'all')).length, 2);
+});
+
+test('booking type guide uses keyboard-accessible pressed buttons with a reset choice', () => {
+  const html = render(BookingTypeFilter, { value: 'photoshoot', onChange: noop });
+  assert.match(html, /aria-label="Filter booking type"/);
+  assert.match(html, /<button[^>]+aria-pressed="false"[^>]*>All bookings/);
+  assert.match(html, /<button[^>]+booking-type-photoshoot[^>]+aria-pressed="true"/);
+  assert.equal((html.match(/<button /g) ?? []).length, 3);
+});

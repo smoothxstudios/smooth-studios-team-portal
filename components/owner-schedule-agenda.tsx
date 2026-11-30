@@ -1,4 +1,6 @@
 "use client";
+import { BookingTypeFilter, type BookingTypeSelection } from "@/components/booking-type-filter";
+import { matchesBookingType, scheduleBookingMatchesType } from "@/lib/booking-type.mjs";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { IncludeInactive, useTeamRoster } from "@/components/team-roster";
 import { AppSelect } from "@/components/ui/app-controls";
@@ -59,6 +61,7 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
   const [selectedDay, setSelectedDay] = useState(() => studioLocal(now).slice(0, 10));
   const [view, setView] = useState<View>("month");
   const [status, setStatus] = useState<Status>("all");
+  const [bookingFilter, setBookingFilter] = useState<BookingTypeSelection>("all");
   const [query, setQuery] = useState("");
   const [showAvailability, setShowAvailability] = useState(false);
   const [focused, setFocused] = useState<{ id: string; day: string } | null>(null);
@@ -78,18 +81,19 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
     const to = localInstant(addLocalDays(`${days[days.length - 1]}T00:00`, 1));
     return buildScheduleAgenda(schedule, { from, to, employeeId, query }) as Entry[];
   }, [schedule, employeeId, query, selectedDay, view]);
-  const rangeEntries = entries.filter(item => overlaps(item, { start: localInstant(`${rangeStart}T00:00`), end: localInstant(`${rangeEnd}T00:00`) }));
+  const typedEntries = entries.filter(item => scheduleBookingMatchesType(item, bookingFilter));
+  const rangeEntries = typedEntries.filter(item => overlaps(item, { start: localInstant(`${rangeStart}T00:00`), end: localInstant(`${rangeEnd}T00:00`) }));
   const counts = Object.fromEntries(statusOptions.map(option => [option.id, rangeEntries.filter(item => agendaMatchesStatus(item, option.id, employeeId)).length])) as Record<Status, number>;
   const work = rangeEntries.filter((item): item is WorkEntry => item.kind === "work" && agendaMatchesStatus(item, status, employeeId));
   const availability = rangeEntries.filter((item): item is AvailabilityEntry => item.kind !== "work");
   const calendarEntries = [...work, ...(showAvailability && status === "all" ? availability : [])];
-  const monthEntries = entries.filter(item => item.kind === "work" ? agendaMatchesStatus(item, status, employeeId) : showAvailability && status === "all");
+  const monthEntries = typedEntries.filter(item => item.kind === "work" ? agendaMatchesStatus(item, status, employeeId) : showAvailability && status === "all");
   const focusedItem = focused ? entries.find(item => item.id === focused.id) : null;
-  const hasFilters = Boolean(query || employeeId !== "all" || status !== "all");
-  const history = schedule.assignments.filter(item => (employeeId === "all" || item.employeeId === employeeId) &&
+  const hasFilters = Boolean(query || employeeId !== "all" || status !== "all" || bookingFilter !== "all");
+  const history = schedule.assignments.filter(item => matchesBookingType(schedule.appointments.find(appointment => appointment.id === item.appointmentId) ?? (item.appointmentId ? item : null), bookingFilter) && (employeeId === "all" || item.employeeId === employeeId) &&
     (!["pending", "accepted"].includes(item.status) || Date.parse(item.end) <= now))
     .sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
-  function clearFilters() { setQuery(""); setStatus("all"); onEmployeeChange("all"); }
+  function clearFilters() { setQuery(""); setStatus("all"); setBookingFilter("all"); onEmployeeChange("all"); }
   function moveDate(direction: number) {
     setSelectedDay(view === "month" ? moveCalendarMonth(selectedDay, direction) : addLocalDays(`${selectedDay}T00:00`, direction * (view === "week" ? 7 : view === "list" ? 30 : 1)).slice(0, 10));
   }
@@ -131,10 +135,10 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
         <div className="agenda-period-row"><div className="agenda-view-switch" role="group" aria-label="Calendar view">{([{ id: "month", label: "Month" }, { id: "week", label: "Week" }, { id: "day", label: "Day" }, { id: "list", label: "List" }] as const).map(option => <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => setView(option.id)}>{option.label}</button>)}</div><label className="agenda-date-picker"><span>Jump to date</span><Input aria-label="Jump to date" type="date" value={selectedDay} onChange={event => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setSelectedDay(event.target.value); }} /></label></div>
         <div className="agenda-date-heading"><div><h3>{new Date(localInstant(`${selectedDay}T12:00`)).toLocaleDateString("en-US", { timeZone: STUDIO_ZONE, month: "long", year: "numeric" })}</h3><small>{view === "list" ? "Next 30 days" : "Tap an event for details"}</small></div><div className="schedule-actions"><Button size="icon" variant="outline" aria-label={`Previous ${view === "list" ? "30 days" : view}`} onClick={() => moveDate(-1)}><ChevronLeft size={18} /></Button><Button variant="outline" onClick={() => setSelectedDay(today)}>Today</Button><Button size="icon" variant="outline" aria-label={`Next ${view === "list" ? "30 days" : view}`} onClick={() => moveDate(1)}><ChevronRight size={18} /></Button></div></div>
         <div className="agenda-status-filters" role="group" aria-label="Filter staffing status">{statusOptions.map(option => <button type="button" key={option.id} className={option.id} aria-pressed={status === option.id} onClick={() => setStatus(option.id)}>{option.label}<span>{counts[option.id]}</span></button>)}</div>
-        {view !== "list" && <label className="calendar-availability-toggle"><input type="checkbox" checked={showAvailability} onChange={event => setShowAvailability(event.target.checked)} disabled={status !== "all"} />Show availability{status !== "all" && <small>Choose All work to include time blocks</small>}</label>}
+        {view !== "list" && <label className="calendar-availability-toggle"><input type="checkbox" checked={showAvailability} onChange={event => setShowAvailability(event.target.checked)} disabled={status !== "all" || bookingFilter !== "all"} />Show availability{(status !== "all" || bookingFilter !== "all") && <small>Choose All work and All bookings to include time blocks</small>}</label>}
       </div>
       <div className="agenda-results-heading"><p role="status">{work.length} {work.length === 1 ? "booking or task" : "bookings & tasks"} · {view === "day" ? dayLabel(selectedDay) : `${shortDate(localInstant(`${rangeStart}T12:00`))}–${shortDate(localInstant(addLocalDays(`${rangeEnd}T12:00`, -1)))}`}</p>{hasFilters && <button type="button" onClick={clearFilters}><X size={14} />Clear filters</button>}</div>
-      {view !== "list" ? <OwnerScheduleCalendar selectedDay={selectedDay} view={view} days={displayDays} today={today} now={now} entries={calendarEntries} monthEntries={monthEntries} onDay={selectDay} onNavigate={setSelectedDay} onEvent={(item, day) => item.kind === "work" ? onOpenWork(item) : setFocused({ id: item.id, day })} /> : <div className="agenda-results">
+      {view !== "list" ? <OwnerScheduleCalendar bookingFilter={bookingFilter} onBookingFilter={setBookingFilter} selectedDay={selectedDay} view={view} days={displayDays} today={today} now={now} entries={calendarEntries} monthEntries={monthEntries} onDay={selectDay} onNavigate={setSelectedDay} onEvent={(item, day) => item.kind === "work" ? onOpenWork(item) : setFocused({ id: item.id, day })} /> : <div className="agenda-results"><BookingTypeFilter value={bookingFilter} onChange={setBookingFilter} />
         {!work.length && <div className="agenda-empty"><CalendarDays size={26} aria-hidden="true" /><h4>{hasFilters ? "No matching work in this range" : "No bookings or tasks in this range"}</h4><p>{hasFilters ? "Clear a filter, try another name, or choose another month." : "Choose another date or open the calendar."}</p><Button variant="outline" onClick={() => setView("month")}>Open calendar</Button></div>}
         {displayDays.map(day => {
           const dayWork = agendaOnDay(work, day) as WorkEntry[];

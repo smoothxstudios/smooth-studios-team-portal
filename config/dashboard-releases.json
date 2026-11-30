@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.54.3",
+  "currentVersion": "2.55.0",
   "releases": [
+    {
+      "id": "2026-11-30-booking-type-filters",
+      "version": "2.55.0",
+      "date": "2026-11-30",
+      "category": "Scheduling",
+      "title": "Filter by rental or photoshoot",
+      "changes": [
+        "Tap Studio Rental or Photoshoot Package in the calendar guide to show only that booking type. Tap the selected type again or choose All bookings to reset.",
+        "Type filters stay active across Month, Week, Day, and List, work with existing search and staffing filters, and update counts and calendar dots."
+      ]
+    },
     {
       "id": "2026-11-30-booking-type-labels",
       "version": "2.54.3",

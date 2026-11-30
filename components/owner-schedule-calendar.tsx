@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingTypeFilter, type BookingTypeSelection } from "@/components/booking-type-filter";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
@@ -97,13 +98,13 @@ function TimeGrid({ days, today, now, entries, onDay, onEvent }: {
   </div>;
 }
 
-export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, entries, monthEntries, onDay, onNavigate, onEvent }: {
+export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, entries, monthEntries, bookingFilter, onBookingFilter, onDay, onNavigate, onEvent }: {
   selectedDay: string; view: Exclude<ScheduleView, "list">; days: string[]; today: string; now: number;
-  entries: ScheduleEntry[]; monthEntries: ScheduleEntry[]; onDay: (day: string) => void; onNavigate: (day: string) => void; onEvent: (item: ScheduleEntry, day: string) => void;
+  entries: ScheduleEntry[]; monthEntries: ScheduleEntry[]; bookingFilter: BookingTypeSelection; onBookingFilter: (value: BookingTypeSelection) => void; onDay: (day: string) => void; onNavigate: (day: string) => void; onEvent: (item: ScheduleEntry, day: string) => void;
 }) {
   return <div className={`owner-full-calendar ${view}`}>
     {view !== "month" && <MiniMonth selectedDay={selectedDay} today={today} entries={monthEntries} onDay={onDay} onNavigate={onNavigate} />}
-    <div className="calendar-main"><div className="booking-type-key" aria-label="Booking types"><BookingTypeBadge booking={{ title: "Studio Rental" }} /><BookingTypeBadge booking={{ title: "Photoshoot Package" }} /></div>{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
+    <div className="calendar-main"><BookingTypeFilter value={bookingFilter} onChange={onBookingFilter} />{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
       {!entries.length && <p className="calendar-grid-empty"><CalendarDays size={16} aria-hidden="true" />No matching events in these dates.</p>}
     </div>
   </div>;
