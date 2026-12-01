@@ -28,3 +28,7 @@ The owner wants a visible version and retrospective notes for every dashboard fi
 - Preserve edge-swipe sidebar gestures and pull-to-refresh. Background refreshes retain drafts, filters, and scroll position, and wait while editors are open.
 - Use quick press feedback, ease-out entrances, shorter exits, and restrained motion without bounce for routine controls. Honor reduced motion.
 - Keep content spacing compact and controls easy to tap. Apply bottom-toolbar clearance only to the signed-in layout; never to the sign-in footer or twice to the same page.
+
+# Visual direction
+
+- Avoid colored accent rails on cards, notices, navigation, and panels. Use neutral surfaces, fine separators, typography, and explicit category/status labels instead. Keep meaningful calendar grid lines, current-time indicators, and keyboard focus outlines.

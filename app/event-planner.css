@@ -17,7 +17,7 @@
 .planner-list-heading h3 { font-size:20px;font-weight:700; }.planner-list-heading input { width:230px;max-width:100%; }
 .planner-filter { display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 18px; }.planner-filter label,.planner-check { display:flex;gap:8px;align-items:center;font-size:12px;min-height:32px; }.planner-filter input,.planner-check input { width:17px;height:17px;accent-color:var(--primary); }
 .planner-event-list { display:grid;gap:16px; }.planner-event,.planner-booking,.planner-empty { min-width:0;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:16px;background:var(--card);padding:22px; }
-.planner-event { border-left:4px solid var(--primary); }.planner-event.archived { opacity:.65; }.planner-booking { background:color-mix(in srgb,var(--muted) 65%,var(--card));border-left:4px solid #6b7280; }
+.planner-event.archived { opacity:.65; }.planner-booking { background:color-mix(in srgb,var(--muted) 65%,var(--card)); }
 .planner-card-top { align-items:center;margin-bottom:12px;font-size:12px; }.planner-kind { font-size:10px;letter-spacing:.09em;font-weight:750;color:var(--muted-foreground); }
 .planner-coverage { padding:4px 9px;border-radius:6px;background:#fff4dd;color:#83550d;font-size:11px;font-weight:650; }.planner-coverage.filled { background:#e6f4ed;color:#17624e; }
 .planner-time { font-size:14px;color:var(--primary); }.planner-event h3 { font-size:22px;line-height:1.25;letter-spacing:-.025em;font-weight:730;margin:6px 0 10px; }.planner-booking h3 { font-size:17px;font-weight:700; }.planner-booking p { font-size:13px;color:var(--muted-foreground);margin:6px 0 10px; }
@@ -67,7 +67,7 @@
 .planner-more-filters summary,.planner-tools summary { cursor:pointer;min-height:44px;align-content:center; }
 .planner-more-filters label { padding-top:6px; }
 .planner-event-list { gap:12px; }
-.planner-event { border-left:1px solid var(--border);padding:20px;box-shadow:0 2px 8px rgb(0 0 0 / .025); }
+.planner-event { padding:20px;box-shadow:0 2px 8px rgb(0 0 0 / .025); }
 .planner-card-top { margin-bottom:10px; }
 .planner-kind { letter-spacing:.1em;font-size:10px; }
 .planner-time { font-size:13px;font-weight:650; }
@@ -82,7 +82,7 @@
 .planner-card-actions button { min-height:44px; }
 .planner-card-actions button:first-child { flex:1; }
 .planner-card-actions button:last-child { min-width:82px; }
-.planner-booking { padding:16px 18px;border-left-width:3px; }
+.planner-booking { padding:16px 18px; }
 .planner-booking .planner-card-top { gap:6px; }
 .planner-team.panel { padding:18px;border-radius:16px;box-shadow:none; }
 .planner-team h3 { font-size:17px; }

@@ -434,9 +434,9 @@ html[data-sidebar-motion] .sidebar-backdrop {
 [data-sidebar="sidebar"][data-mobile="true"][data-sidebar-settled="true"][data-state="open"],
 .sidebar-backdrop[data-sidebar-settled="true"][data-state="open"] { animation: none !important; }
 
-/* Soft appointment surfaces and clear circular dates, with existing calendar geometry. */
-.agenda-work { border: 0; border-radius: 20px; background: color-mix(in srgb, var(--agenda-event-color, #4285f4) 8%, var(--card)); }
-.calendar-time-day .calendar-time-event { border: 0; border-left: 3px solid var(--calendar-event-color); border-radius: 12px; background-color: color-mix(in srgb, var(--calendar-event-color) 13%, var(--card)); }
+/* Neutral appointment surfaces; category and status labels carry the color. */
+.agenda-work { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.calendar-time-day .calendar-time-event { border: 1px solid var(--border); border-radius: 8px; background-color: var(--secondary); }
 .calendar-time-header button { min-height: 74px; border-left-color: transparent; gap: 6px; }
 .calendar-time-header button > strong { width: 36px; height: 36px; font-size: 17px; font-weight: 600; background: var(--background); }
 .calendar-time-header .is-today > strong { background: var(--primary); }

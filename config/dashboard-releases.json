@@ -1,6 +1,23 @@
 {
-  "currentVersion": "2.56.1",
+  "currentVersion": "2.56.2",
   "releases": [
+    {
+      "id": "2026-12-01-neutral-dashboard-surfaces",
+      "version": "2.56.2",
+      "date": "2026-12-01",
+      "category": "Appearance",
+      "title": "Clean surfaces without colored edge stripes",
+      "changes": [
+        "Colored edge stripes are replaced throughout the dashboard with neutral surfaces, fine dividers, and clear labels. Calendar, availability, payment notices, notification previews, and navigation use the same approach.",
+        "Day bookings appear as separated rows. Rental/photoshoot icons, staffing labels, unread indicators, and useful calendar timing remain visible."
+      ],
+      "employee": {
+        "title": "Cleaner dashboard surfaces",
+        "changes": [
+          "Cards and notices use simple surfaces instead of colored edge stripes. Category icons, status labels, and unread indicators remain visible."
+        ]
+      }
+    },
     {
       "id": "2026-12-01-clean-schedule-controls",
       "version": "2.56.1",

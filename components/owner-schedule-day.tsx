@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import type { ScheduleEntry } from "@/lib/schedule-calendar-types";
@@ -51,11 +51,10 @@ export function OwnerScheduleDay({ day, today, entries, onDay, onEvent, onPickDa
       const isWork = item.kind === "work";
       const heading = isWork ? item.customer || item.title : `${name(item.userId)} · ${item.title}`;
       const status = isWork ? item.status === "confirmed" ? "Confirmed" : item.status === "pending" ? "Pending" : "Unassigned" : item.kind === "block" ? "Blocked" : "Available";
-      const eventColor = isWork && item.employeeIds.length === 1 ? TEAM.find(person => person.id === item.employeeIds[0])?.color : undefined;
       const startsBefore = studioLocal(item.start).slice(0, 10) < date;
       const endsAfter = studioLocal(item.end).slice(0, 10) > date;
       const times = `${startsBefore ? "Continued · " : ""}${time(item.start)}–${time(item.end)}${endsAfter ? " · next day" : ""}`;
-      return <button type="button" className={`calendar-day-card ${item.kind}`} key={item.id} style={{ "--day-person-color": eventColor ?? (item.kind === "block" ? "#71717a" : "#d4d4d8") } as CSSProperties} aria-label={`${heading}. ${times}. ${status}. Open details.`} onClick={() => onEvent(item, date)}>
+      return <button type="button" className={`calendar-day-card ${item.kind}`} key={item.id} aria-label={`${heading}. ${times}. ${status}. Open details.`} onClick={() => onEvent(item, date)}>
         <span className="calendar-day-card-top">{isWork && item.appointment ? <BookingTypeBadge booking={item.appointment} /> : <span className="calendar-day-kind">{isWork ? "Studio Tasks" : item.kind === "block" ? "Time Block" : "Wants to Work"}</span>}<span className={`calendar-day-status ${isWork ? item.status : item.kind}`}>{status === "Confirmed" ? <Check size={13} aria-hidden="true" /> : status === "Pending" ? <Clock3 size={13} aria-hidden="true" /> : null}{status}</span></span>
         <strong className="calendar-day-card-title">{heading}</strong>
         <span className="calendar-day-card-time">{times}</span>

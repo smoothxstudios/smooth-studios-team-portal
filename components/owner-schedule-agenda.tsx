@@ -11,7 +11,7 @@ import { ScheduleConfirmation } from "@/components/schedule-confirmation";
 import { RentalDescription } from "@/components/rental-description";
 import { RentalSuggestions } from "@/components/rental-suggestions";
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Plus, Search, SlidersHorizontal, UserMinus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,8 +113,7 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
     const live = item.assignments.filter(offer => ["pending", "accepted"].includes(offer.status));
     const previous = item.assignments.filter(offer => !["pending", "accepted"].includes(offer.status));
     const conflicts = live.filter(offer => !hasConflictOverride(offer) && assignmentConflicts(offer.employeeId, offer, schedule.blocks, schedule.assignments, schedule.appointments, offer.id).length);
-    const eventColor = item.employeeIds.length === 1 ? TEAM.find(person => person.id === item.employeeIds[0])?.color : "#4285f4";
-    return <article className={`agenda-work ${item.status}`} style={{ "--agenda-event-color": eventColor ?? "#4285f4" } as CSSProperties} key={item.id}>
+    return <article className={`agenda-work ${item.status}`} key={item.id}>
       <div className="agenda-work-heading">
         <div className="agenda-time"><Clock3 size={15} aria-hidden="true" /><span>{studioLocal(item.start).slice(0, 10) < day && <small>From {shortDate(item.start)} · </small>}{timeRange(item)}</span></div>
         <span className={`agenda-status ${item.status}`}>{item.status === "unassigned" ? "Unassigned" : item.status === "pending" ? "Pending response" : <><Check size={14} aria-hidden="true" />Confirmed</>}</span>
