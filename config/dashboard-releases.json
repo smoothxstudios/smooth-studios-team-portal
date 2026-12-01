@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.55.1",
+  "currentVersion": "2.56.0",
   "releases": [
+    {
+      "id": "2026-11-30-swipe-day-schedule",
+      "version": "2.56.0",
+      "date": "2026-11-30",
+      "category": "Scheduling",
+      "title": "A cleaner day view with swipe navigation",
+      "changes": [
+        "Day view now shows compact booking cards with clear types, times, and staffing status, without oversized empty hour rows. Week keeps the hourly timeline.",
+        "Swipe left for the next day or right for the previous day. The date strip, arrows, and keyboard controls provide the same navigation, and existing filters stay selected."
+      ]
+    },
     {
       "id": "2026-11-30-calendar-card-spacing",
       "version": "2.55.1",

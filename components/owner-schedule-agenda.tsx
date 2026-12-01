@@ -77,8 +77,9 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
   const rangeEnd = addLocalDays(`${displayDays[displayDays.length - 1]}T00:00`, 1).slice(0, 10);
   const entries = useMemo(() => {
     const days = view === "list" ? calendarDays(selectedDay, "list") : calendarMonth(selectedDay);
-    const from = localInstant(`${days[0]}T00:00`);
-    const to = localInstant(addLocalDays(`${days[days.length - 1]}T00:00`, 1));
+    // Include adjacent-day previews even when the selected date is on a month-grid edge.
+    const from = localInstant(addLocalDays(`${days[0]}T00:00`, view === "day" ? -1 : 0));
+    const to = localInstant(addLocalDays(`${days[days.length - 1]}T00:00`, view === "day" ? 2 : 1));
     return buildScheduleAgenda(schedule, { from, to, employeeId, query }) as Entry[];
   }, [schedule, employeeId, query, selectedDay, view]);
   const typedEntries = entries.filter(item => scheduleBookingMatchesType(item, bookingFilter));

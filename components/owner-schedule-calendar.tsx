@@ -2,6 +2,7 @@
 
 import { BookingTypeFilter, type BookingTypeSelection } from "@/components/booking-type-filter";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
+import { OwnerScheduleDay } from "@/components/owner-schedule-day";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import type { ScheduleEntry, ScheduleView } from "@/lib/schedule-calendar-types";
@@ -108,8 +109,8 @@ export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, ent
 }) {
   return <div className={`owner-full-calendar ${view}`}>
     {view !== "month" && <MiniMonth selectedDay={selectedDay} today={today} entries={monthEntries} onDay={onDay} onNavigate={onNavigate} />}
-    <div className="calendar-main"><BookingTypeFilter value={bookingFilter} onChange={onBookingFilter} />{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
-      {!entries.length && <p className="calendar-grid-empty"><CalendarDays size={16} aria-hidden="true" />No matching events in these dates.</p>}
+    <div className="calendar-main"><BookingTypeFilter value={bookingFilter} onChange={onBookingFilter} />{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : view === "day" ? <OwnerScheduleDay day={selectedDay} today={today} entries={monthEntries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
+      {view !== "day" && !entries.length && <p className="calendar-grid-empty"><CalendarDays size={16} aria-hidden="true" />No matching events in these dates.</p>}
     </div>
   </div>;
 }
