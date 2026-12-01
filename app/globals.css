@@ -2456,3 +2456,54 @@ button { cursor: pointer; }
 .calendar-day-card:active { opacity: .8; }
 .calendar-day-card:focus-visible, .calendar-day-viewport:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .calendar-day-card:hover { background: color-mix(in srgb, var(--secondary) 40%, var(--card)); } }
+
+/* Schedule essentials stay visible; secondary controls live in the filter sheet. */
+.owner-agenda .agenda-compact-toolbar { display: flex; align-items: center; gap: .5rem; padding: .75rem .875rem .375rem; }
+.owner-agenda .agenda-view-picker { flex: 1; width: auto; min-width: 0; min-height: 44px; padding: .5rem .75rem; font-size: .875rem; background: transparent; }
+.owner-agenda .agenda-filter-button { flex-shrink: 0; min-height: 44px; padding: .5rem .625rem; gap: .375rem; font-size: .875rem; }
+.agenda-filter-button > span { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 .25rem; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); font-size: .75rem; }
+.owner-agenda .agenda-create-button { min-width: 44px; min-height: 44px; padding: .5rem; border-radius: .75rem; flex-shrink: 0; }
+.agenda-create-button > span { display: none; }
+.agenda-active-filters { display: flex; align-items: center; gap: .5rem; margin: 0 .875rem .375rem; padding-left: .625rem; background: var(--secondary); border-radius: .625rem; }
+.agenda-active-filters p { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .8125rem; }
+.agenda-active-filters > button { display: grid; place-items: center; min-width: 44px; }
+.owner-agenda .owner-full-calendar { margin-top: 0; border-top: 0; }
+.owner-full-calendar.day { grid-template-columns: minmax(0, 1fr); }
+.owner-agenda .calendar-day-heading { padding: .125rem 0 .375rem; }
+.owner-agenda .calendar-day-heading h3 { margin: 0; }
+.calendar-day-date { display: inline-flex; justify-content: center; align-items: center; gap: .5rem; width: 100%; font-size: 1.0625rem; font-weight: 650; letter-spacing: -.025em; }
+.calendar-day-date > svg { color: var(--muted-foreground); flex-shrink: 0; }
+.owner-agenda .calendar-day-strip { margin: .25rem 0 .375rem; }
+.calendar-day-strip > button > span { font-size: .75rem; }
+.owner-agenda .booking-type-filter.is-compact { display: flex; flex-wrap: nowrap; gap: .125rem; padding: .125rem 0 .625rem; margin: 0; border: 0; }
+.owner-agenda .booking-type-filter.is-compact > button { flex: 1; min-width: 0; min-height: 44px; padding: .375rem .25rem; border: 0; border-radius: .5rem; gap: .375rem; background: transparent; font-size: .875rem; font-weight: 500; white-space: nowrap; }
+.owner-agenda .booking-type-filter.is-compact > button:first-child { flex: 0 0 44px; }
+.owner-agenda .booking-type-filter.is-compact > .booking-type-rental { flex: .8; }
+.owner-agenda .booking-type-filter.is-compact > .booking-type-photoshoot { flex: 1.2; }
+.booking-type-filter.is-compact > button > svg { flex-shrink: 0; }
+.owner-agenda .booking-type-filter.is-compact > button[aria-pressed="true"] { background: var(--secondary); color: var(--foreground); box-shadow: none; font-weight: 650; }
+.owner-agenda .booking-type-filter.is-compact > .booking-type-rental { color: var(--booking-type-ink); }
+.owner-agenda .booking-type-filter.is-compact > .booking-type-photoshoot { color: var(--booking-type-ink); }
+.owner-agenda .booking-type-filter.is-compact > .booking-type-rental[aria-pressed="true"], .owner-agenda .booking-type-filter.is-compact > .booking-type-photoshoot[aria-pressed="true"] { background: var(--booking-type-fill); }
+.owner-full-calendar:not(.day) > .calendar-main > .booking-type-filter.is-compact { margin: 0 .875rem; }
+.agenda-range-nav { display: flex; align-items: center; flex-wrap: wrap; gap: .125rem .5rem; padding: 0 .875rem .5rem; }
+.agenda-range-label { display: inline-flex; align-items: center; gap: .5rem; margin-right: auto; font-size: 1rem; }
+.agenda-range-label strong { font-weight: 650; }
+.agenda-range-label > svg { color: var(--muted-foreground); }
+.agenda-range-nav > div { display: flex; align-items: center; }
+.agenda-range-nav > div > button { display: grid; place-items: center; min-width: 44px; padding: .5rem; font-size: .875rem; }
+.agenda-range-nav > p { flex-basis: 100%; margin: 0; font-size: .8125rem; }
+.agenda-filter-fields { display: grid; gap: 1rem; min-width: 0; }
+.agenda-filter-fields .calendar-availability-toggle { min-height: 44px; font-size: .875rem; }
+.agenda-filter-fields .calendar-availability-toggle input { width: 20px; height: 20px; accent-color: var(--primary); }
+.agenda-filter-fields .calendar-availability-toggle small { flex-basis: 100%; font-size: .8125rem; }
+.agenda-filter-fields .roster-filter { margin: 0; }
+.agenda-filter-fields .agenda-manage-availability { justify-content: flex-start; font-size: .875rem; }
+.agenda-filter-footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding-top: .5rem; }
+.agenda-filter-footer > button { min-height: 44px; font-size: .875rem; }
+@media (min-width: 640px) {
+  .owner-agenda .agenda-view-picker { flex: 0 1 9rem; margin-right: auto; }
+  .agenda-create-button > span { display: inline; }
+  .owner-agenda .agenda-create-button { padding-inline: .875rem; font-size: .875rem; }
+  .owner-agenda .booking-type-filter.is-compact { max-width: 28rem; margin-inline: auto; }
+}

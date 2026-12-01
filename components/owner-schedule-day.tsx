@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import type { ScheduleEntry } from "@/lib/schedule-calendar-types";
@@ -14,7 +14,8 @@ const dateLabel = (day: string) => new Date(`${day}T12:00Z`).toLocaleDateString(
 const time = (value: string) => new Date(value).toLocaleTimeString("en-US", { timeZone: STUDIO_ZONE, hour: "numeric", minute: "2-digit" });
 const name = (id: string) => TEAM.find(person => person.id === id)?.name ?? id;
 
-export function OwnerScheduleDay({ day, today, entries, onDay, onEvent }: {
+export function OwnerScheduleDay({ day, today, entries, onDay, onEvent, onPickDate, summary, toolbar }: {
+  onPickDate?: () => void; summary?: string; toolbar?: ReactNode;
   day: string; today: string; entries: ScheduleEntry[]; onDay: (day: string) => void;
   onEvent: (item: ScheduleEntry, day: string) => void;
 }) {
@@ -65,9 +66,10 @@ export function OwnerScheduleDay({ day, today, entries, onDay, onEvent }: {
   }
 
   return <section className="calendar-day-agenda" aria-label="Daily schedule">
-    <div className="calendar-day-heading"><button type="button" aria-label="Previous day" onClick={() => onDay(offsetDay(day, -1))}><ChevronLeft size={20} /></button><div aria-live="polite" aria-atomic="true"><h3>{dateLabel(day)}</h3><span>{day === today ? "Today · " : ""}Eastern Time</span></div><button type="button" aria-label="Next day" onClick={() => onDay(offsetDay(day, 1))}><ChevronRight size={20} /></button></div>
+    <div className="calendar-day-heading"><button type="button" aria-label="Previous day" onClick={() => onDay(offsetDay(day, -1))}><ChevronLeft size={20} /></button><div aria-live="polite" aria-atomic="true"><h3>{onPickDate ? <button type="button" className="calendar-day-date" aria-label={`Change date, ${dateLabel(day)}`} onClick={onPickDate}>{dateLabel(day)}<CalendarDays size={15} aria-hidden="true" /></button> : dateLabel(day)}</h3><span>{summary ?? `${day === today ? "Today · " : ""}Eastern Time`}</span></div><button type="button" aria-label="Next day" onClick={() => onDay(offsetDay(day, 1))}><ChevronRight size={20} /></button></div>
     <div className="calendar-day-strip" role="group" aria-label="Choose day">{(calendarWeek(day) as string[]).map(date => <button type="button" key={date} aria-label={dateLabel(date)} aria-pressed={date === day} aria-current={date === today ? "date" : undefined} onClick={() => onDay(date)}><span>{new Date(`${date}T12:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" })}</span><strong>{Number(date.slice(-2))}</strong></button>)}</div>
-    <p className="calendar-day-swipe-hint">Swipe left or right to change days</p>
+    {toolbar}
+    <p className="sr-only">Swipe left or right to change days</p>
     <div className="calendar-day-viewport" data-sidebar-swipe="ignore" ref={viewport} role="region" aria-label="Daily bookings. Swipe left for the next day, right for the previous day." tabIndex={0} onKeyDown={event => { if (event.target !== event.currentTarget || !["ArrowLeft", "ArrowRight"].includes(event.key)) return; event.preventDefault(); onDay(offsetDay(day, event.key === "ArrowLeft" ? -1 : 1)); }}>
       <div className="calendar-day-track" ref={track}>{[-1, 0, 1].map(offset => <div key={offset} className={`calendar-day-page${offset === 0 ? " is-current" : ""}`} style={{ left: `${offset * 100}%` }} aria-hidden={offset !== 0 || undefined} inert={offset !== 0} data-day={offsetDay(day, offset)}>{dayContents(offsetDay(day, offset))}</div>)}</div>
     </div>

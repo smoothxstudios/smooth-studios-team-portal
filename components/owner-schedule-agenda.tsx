@@ -12,7 +12,7 @@ import { RentalDescription } from "@/components/rental-description";
 import { RentalSuggestions } from "@/components/rental-suggestions";
 
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { AlertTriangle, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Plus, Search, UserMinus, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Plus, Search, SlidersHorizontal, UserMinus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -59,9 +59,12 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
   const [removing, setRemoving] = useState<{ appointmentId: string; employeeId: string } | null>(null);
   const [now, setNow] = useState(Date.now);
   const [selectedDay, setSelectedDay] = useState(() => studioLocal(now).slice(0, 10));
-  const [view, setView] = useState<View>("month");
+  const [view, setView] = useState<View>("day");
   const [status, setStatus] = useState<Status>("all");
   const [bookingFilter, setBookingFilter] = useState<BookingTypeSelection>("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [dateDraft, setDateDraft] = useState("");
   const [query, setQuery] = useState("");
   const [showAvailability, setShowAvailability] = useState(false);
   const [focused, setFocused] = useState<{ id: string; day: string } | null>(null);
@@ -90,11 +93,14 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
   const calendarEntries = [...work, ...(showAvailability && status === "all" ? availability : [])];
   const monthEntries = typedEntries.filter(item => item.kind === "work" ? agendaMatchesStatus(item, status, employeeId) : showAvailability && status === "all");
   const focusedItem = focused ? entries.find(item => item.id === focused.id) : null;
-  const hasFilters = Boolean(query || employeeId !== "all" || status !== "all" || bookingFilter !== "all");
+  const secondaryFilters = [query.trim() ? `Search: ${query.trim()}` : "", employeeId !== "all" ? name(employeeId) : "", status !== "all" ? statusOptions.find(option => option.id === status)?.label : "", showAvailability ? "Availability" : "", roster?.includeInactive ? "Inactive included" : ""].filter(Boolean);
+  const hasFilters = secondaryFilters.length > 0 || bookingFilter !== "all";
+  const workSummary = `${work.length} ${work.length === 1 ? "booking or task" : "bookings & tasks"} · ET`;
+  function openDate() { setDateDraft(selectedDay); setDateOpen(true); }
   const history = schedule.assignments.filter(item => matchesBookingType(schedule.appointments.find(appointment => appointment.id === item.appointmentId) ?? (item.appointmentId ? item : null), bookingFilter) && (employeeId === "all" || item.employeeId === employeeId) &&
     (!["pending", "accepted"].includes(item.status) || Date.parse(item.end) <= now))
     .sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
-  function clearFilters() { setQuery(""); setStatus("all"); setBookingFilter("all"); onEmployeeChange("all"); }
+  function clearFilters() { setQuery(""); setStatus("all"); setBookingFilter("all"); onEmployeeChange("all"); setShowAvailability(false); roster?.setIncludeInactive(false); }
   function moveDate(direction: number) {
     setSelectedDay(view === "month" ? moveCalendarMonth(selectedDay, direction) : addLocalDays(`${selectedDay}T00:00`, direction * (view === "week" ? 7 : view === "list" ? 30 : 1)).slice(0, 10));
   }
@@ -129,17 +135,19 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
   }
 
   return <div className="owner-agenda">
-    <IncludeInactive /><div className="agenda-heading"><div className="schedule-actions"><Button onClick={() => onAssign()} disabled={busy}><Plus size={16} />Schedule Work</Button><Button onClick={onAvailability} variant="outline"><CalendarDays size={16} />Availability</Button></div></div>
     <section className="schedule-panel agenda-panel" aria-label="Team calendar">
-      <div className="agenda-controls">
-        <div className="agenda-search-row"><label className="agenda-search"><Search size={17} aria-hidden="true" /><Input aria-label="Search schedule" placeholder="Find a client, booking, or teammate" type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><label className="agenda-person-filter"><span className="sr-only">Team member</span><AppSelect aria-label="Team member" value={employeeId} onValueChange={value => onEmployeeChange(value)}><option value="all">Everyone</option>{TEAM.filter(person => roster?.visible(person.id) !== false).map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</AppSelect></label></div>
-        <div className="agenda-period-row"><div className="agenda-view-switch" role="group" aria-label="Calendar view">{([{ id: "month", label: "Month" }, { id: "week", label: "Week" }, { id: "day", label: "Day" }, { id: "list", label: "List" }] as const).map(option => <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => setView(option.id)}>{option.label}</button>)}</div><label className="agenda-date-picker"><span>Jump to date</span><Input aria-label="Jump to date" type="date" value={selectedDay} onChange={event => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setSelectedDay(event.target.value); }} /></label></div>
-        <div className="agenda-date-heading"><div><h3>{new Date(localInstant(`${selectedDay}T12:00`)).toLocaleDateString("en-US", { timeZone: STUDIO_ZONE, month: "long", year: "numeric" })}</h3><small>{view === "list" ? "Next 30 days" : "Tap an event for details"}</small></div><div className="schedule-actions"><Button size="icon" variant="outline" aria-label={`Previous ${view === "list" ? "30 days" : view}`} onClick={() => moveDate(-1)}><ChevronLeft size={18} /></Button><Button variant="outline" onClick={() => setSelectedDay(today)}>Today</Button><Button size="icon" variant="outline" aria-label={`Next ${view === "list" ? "30 days" : view}`} onClick={() => moveDate(1)}><ChevronRight size={18} /></Button></div></div>
-        <div className="agenda-status-filters" role="group" aria-label="Filter staffing status">{statusOptions.map(option => <button type="button" key={option.id} className={option.id} aria-pressed={status === option.id} onClick={() => setStatus(option.id)}>{option.label}<span>{counts[option.id]}</span></button>)}</div>
-        {view !== "list" && <label className="calendar-availability-toggle"><input type="checkbox" checked={showAvailability} onChange={event => setShowAvailability(event.target.checked)} disabled={status !== "all" || bookingFilter !== "all"} />Show availability{(status !== "all" || bookingFilter !== "all") && <small>Choose All work and All bookings to include time blocks</small>}</label>}
+      <div className="agenda-compact-toolbar">
+        <AppSelect className="agenda-view-picker" aria-label="Calendar view" value={view} onValueChange={value => setView(value as View)} options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "list", label: "List" }]} />
+        <Button variant="ghost" className="agenda-filter-button" aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={17} aria-hidden="true" />Filters{secondaryFilters.length > 0 && <span>{secondaryFilters.length}</span>}</Button>
+        <Button className="agenda-create-button" aria-label="Schedule Work" title="Schedule Work" disabled={busy} onClick={() => onAssign()}><Plus size={20} aria-hidden="true" /><span>Schedule Work</span></Button>
       </div>
-      <div className="agenda-results-heading"><p role="status">{work.length} {work.length === 1 ? "booking or task" : "bookings & tasks"} · {view === "day" ? dayLabel(selectedDay) : `${shortDate(localInstant(`${rangeStart}T12:00`))}–${shortDate(localInstant(addLocalDays(`${rangeEnd}T12:00`, -1)))}`}</p>{hasFilters && <button type="button" onClick={clearFilters}><X size={14} />Clear filters</button>}</div>
-      {view !== "list" ? <OwnerScheduleCalendar bookingFilter={bookingFilter} onBookingFilter={setBookingFilter} selectedDay={selectedDay} view={view} days={displayDays} today={today} now={now} entries={calendarEntries} monthEntries={monthEntries} onDay={selectDay} onNavigate={setSelectedDay} onEvent={(item, day) => item.kind === "work" ? onOpenWork(item) : setFocused({ id: item.id, day })} /> : <div className="agenda-results"><BookingTypeFilter value={bookingFilter} onChange={setBookingFilter} />
+      {secondaryFilters.length > 0 && <div className="agenda-active-filters"><p>{secondaryFilters.join(" · ")}</p><button type="button" aria-label="Clear filters" onClick={clearFilters}><X size={16} aria-hidden="true" /></button></div>}
+      {view !== "day" && <div className="agenda-range-nav">
+        <button type="button" className="agenda-range-label" aria-label="Change date" onClick={openDate}><strong>{new Date(localInstant(`${selectedDay}T12:00`)).toLocaleDateString("en-US", { timeZone: STUDIO_ZONE, month: "long", year: "numeric" })}</strong><CalendarDays size={16} aria-hidden="true" /></button>
+        <div><button type="button" aria-label={`Previous ${view === "list" ? "30 days" : view}`} onClick={() => moveDate(-1)}><ChevronLeft size={18} /></button><button type="button" onClick={() => setSelectedDay(today)}>Today</button><button type="button" aria-label={`Next ${view === "list" ? "30 days" : view}`} onClick={() => moveDate(1)}><ChevronRight size={18} /></button></div>
+        <p role="status">{workSummary}{view === "list" ? " · Next 30 days" : ""}</p>
+      </div>}
+      {view !== "list" ? <OwnerScheduleCalendar onPickDate={openDate} daySummary={workSummary} bookingFilter={bookingFilter} onBookingFilter={setBookingFilter} selectedDay={selectedDay} view={view} days={displayDays} today={today} now={now} entries={calendarEntries} monthEntries={monthEntries} onDay={selectDay} onNavigate={setSelectedDay} onEvent={(item, day) => item.kind === "work" ? onOpenWork(item) : setFocused({ id: item.id, day })} /> : <div className="agenda-results"><BookingTypeFilter compact value={bookingFilter} onChange={setBookingFilter} />
         {!work.length && <div className="agenda-empty"><CalendarDays size={26} aria-hidden="true" /><h4>{hasFilters ? "No matching work in this range" : "No bookings or tasks in this range"}</h4><p>{hasFilters ? "Clear a filter, try another name, or choose another month." : "Choose another date or open the calendar."}</p><Button variant="outline" onClick={() => setView("month")}>Open calendar</Button></div>}
         {displayDays.map(day => {
           const dayWork = agendaOnDay(work, day) as WorkEntry[];
@@ -158,6 +166,17 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
       </div>}
       <div className="agenda-sync"><span>{schedule.syncedAt ? `Calendar synced ${shortDate(schedule.syncedAt)} at ${time(schedule.syncedAt)} ET` : "Waiting for Calendar sync"}</span></div>
     </section>
+    <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}><DialogContent presentation="sheet" className="agenda-filter-dialog"><DialogHeader><DialogTitle>Filters</DialogTitle><DialogDescription>Find bookings and focus on your team.</DialogDescription></DialogHeader>
+      <div className="agenda-filter-fields">
+        <label className="agenda-search"><Search size={17} aria-hidden="true" /><Input aria-label="Search schedule" placeholder="Search clients or bookings" type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <div className="app-field"><label htmlFor="schedule-person">Team member</label><AppSelect id="schedule-person" aria-label="Team member" value={employeeId} onValueChange={onEmployeeChange}><option value="all">Everyone</option>{TEAM.filter(person => roster?.visible(person.id) !== false).map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</AppSelect></div>
+        <div className="app-field"><label htmlFor="schedule-status">Staffing status</label><AppSelect id="schedule-status" aria-label="Staffing status" value={status} onValueChange={value => setStatus(value as Status)} options={statusOptions.map(option => ({ value: option.id, label: `${option.label} (${counts[option.id]})` }))} /></div>
+        {view !== "list" && <label className="calendar-availability-toggle"><input type="checkbox" checked={showAvailability} onChange={event => setShowAvailability(event.target.checked)} disabled={status !== "all" || bookingFilter !== "all"} />Show availability{(status !== "all" || bookingFilter !== "all") && <small>Choose All work and the All booking type to include time blocks.</small>}</label>}
+        <IncludeInactive />
+        <Button variant="ghost" className="agenda-manage-availability" onClick={() => { setFiltersOpen(false); onAvailability(); }}><CalendarDays size={17} aria-hidden="true" />Manage availability</Button>
+      </div><div className="agenda-filter-footer"><Button variant="ghost" onClick={clearFilters} disabled={!hasFilters}>Clear filters</Button><Button onClick={() => setFiltersOpen(false)}>Show {work.length} {work.length === 1 ? "booking" : "bookings"}</Button></div>
+    </DialogContent></Dialog>
+    <Dialog open={dateOpen} onOpenChange={setDateOpen}><DialogContent className="agenda-jump-dialog"><DialogHeader><DialogTitle>Go to date</DialogTitle><DialogDescription>Choose a date or return to today.</DialogDescription></DialogHeader><Input aria-label="Jump to date" type="date" value={dateDraft} onChange={event => setDateDraft(event.target.value)} /><div className="agenda-filter-footer"><Button variant="outline" onClick={() => { setSelectedDay(today); setDateOpen(false); }}>Today</Button><Button disabled={!/^\d{4}-\d{2}-\d{2}$/.test(dateDraft)} onClick={() => { setSelectedDay(dateDraft); setDateOpen(false); }}>Go to date</Button></div></DialogContent></Dialog>
     <Dialog open={Boolean(focusedItem && focusedItem.kind !== "work")} onOpenChange={open => { if (!open) setFocused(null); }}><DialogContent className="calendar-event-dialog"><DialogHeader><DialogTitle>{focusedItem?.kind === "work" ? "Booking & team" : "Team availability"}</DialogTitle><DialogDescription>{focused ? dayLabel(focused.day) : ""}</DialogDescription></DialogHeader>
       <div className="calendar-event-body"><div className="schedule-dialog-feedback">{feedback}</div>
       {focusedItem?.kind === "work" ? workCard(focusedItem, focused!.day, true) : focusedItem && <div className="calendar-availability-detail"><Person id={focusedItem.userId} /><h3>{focusedItem.title}</h3><p>{focusedItem.allDay ? "Full day" : timeRange(focusedItem)}</p>{focusedItem.note && <p>{focusedItem.note}</p>}<Button variant="outline" onClick={() => { setFocused(null); onAvailability(); }}>Manage availability</Button></div>}

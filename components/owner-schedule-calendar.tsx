@@ -103,13 +103,14 @@ function TimeGrid({ days, today, now, entries, onDay, onEvent }: {
   </div>;
 }
 
-export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, entries, monthEntries, bookingFilter, onBookingFilter, onDay, onNavigate, onEvent }: {
+export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, entries, monthEntries, bookingFilter, onBookingFilter, onDay, onNavigate, onEvent, onPickDate, daySummary }: {
+  onPickDate?: () => void; daySummary?: string;
   selectedDay: string; view: Exclude<ScheduleView, "list">; days: string[]; today: string; now: number;
   entries: ScheduleEntry[]; monthEntries: ScheduleEntry[]; bookingFilter: BookingTypeSelection; onBookingFilter: (value: BookingTypeSelection) => void; onDay: (day: string) => void; onNavigate: (day: string) => void; onEvent: (item: ScheduleEntry, day: string) => void;
 }) {
   return <div className={`owner-full-calendar ${view}`}>
-    {view !== "month" && <MiniMonth selectedDay={selectedDay} today={today} entries={monthEntries} onDay={onDay} onNavigate={onNavigate} />}
-    <div className="calendar-main"><BookingTypeFilter value={bookingFilter} onChange={onBookingFilter} />{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : view === "day" ? <OwnerScheduleDay day={selectedDay} today={today} entries={monthEntries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
+    {view === "week" && <MiniMonth selectedDay={selectedDay} today={today} entries={monthEntries} onDay={onDay} onNavigate={onNavigate} />}
+    <div className="calendar-main">{view !== "day" && <BookingTypeFilter compact value={bookingFilter} onChange={onBookingFilter} />}{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : view === "day" ? <OwnerScheduleDay onPickDate={onPickDate} summary={daySummary} toolbar={<BookingTypeFilter compact value={bookingFilter} onChange={onBookingFilter} />} day={selectedDay} today={today} entries={monthEntries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
       {view !== "day" && !entries.length && <p className="calendar-grid-empty"><CalendarDays size={16} aria-hidden="true" />No matching events in these dates.</p>}
     </div>
   </div>;
