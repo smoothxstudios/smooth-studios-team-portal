@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { bookingType } from '../lib/booking-type.mjs';
+import { studioLocal } from '../lib/team-schedule.mjs';
 import { loadDashboardModule } from './helpers/load-dashboard-module.mjs';
 
 const { BookingTypeBadge } = loadDashboardModule('components/booking-type-badge.tsx');
@@ -46,7 +47,7 @@ test('photoshoot type and matching actions appear on employee Home, weekly sched
   assert.match(html, /booking-type-photoshoot/);
   assert.match(html, /Accept package/);
   assert.doesNotMatch(html, /Accept rental/);
-  const week = render(EmployeeScheduleWeek, { userId: 'rayne', schedule, week: start.slice(0, 10), onWeek: noop, onOpen: noop });
+  const week = render(EmployeeScheduleWeek, { userId: 'rayne', schedule, week: studioLocal(start).slice(0, 10), onWeek: noop, onOpen: noop });
   assert.match(week, /booking-type-photoshoot/);
   const detail = render(AppointmentDetail, { item: { ...booking, appointment: booking, assignments: [], confirmations: [], pendingIds: [] }, userId: 'rayne', token: '', isOwner: false, busy: false, renderAssignment: noop, onAssign: noop, onRemovePerson: noop });
   assert.match(detail, /booking-type-photoshoot/);

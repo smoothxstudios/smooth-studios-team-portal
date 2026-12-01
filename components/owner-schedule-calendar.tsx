@@ -5,7 +5,7 @@ import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import type { ScheduleEntry, ScheduleView } from "@/lib/schedule-calendar-types";
-import { calendarDayLayout, calendarMonth, moveCalendarMonth } from "@/lib/schedule-calendar.mjs";
+import { CALENDAR_HOUR_HEIGHT, CALENDAR_EVENT_GAP, calendarDayLayout, calendarMonth, moveCalendarMonth } from "@/lib/schedule-calendar.mjs";
 import { agendaOnDay } from "@/lib/schedule-agenda.mjs";
 import { STUDIO_ZONE, TEAM, studioLocal } from "@/lib/team-schedule.mjs";
 import { bookingType } from "@/lib/booking-type.mjs";
@@ -68,30 +68,34 @@ function TimeGrid({ days, today, now, entries, onDay, onEvent }: {
   const scroller = useRef<HTMLDivElement>(null);
   const scrolledPeriod = useRef("");
   const period = days.join(",");
+  const pixelsPerMinute = CALENDAR_HOUR_HEIGHT / 60;
+  const layouts = days.map(day => calendarDayLayout(entries, day) as Segment[]);
+  // Late-night short entries keep their tap target without being cut off at midnight.
+  const timelineMinutes = Math.max(1440, ...layouts.flat().map(segment => segment.displayEnd));
   useEffect(() => {
     if (!scroller.current || scrolledPeriod.current === period) return;
     const firstDay = period.split(",")[0];
     const earliest = (calendarDayLayout(entries, firstDay) as Segment[]).reduce((first, segment) => Math.min(first, segment.startMinute), 660);
-    scroller.current.scrollTop = Math.max(0, earliest * 1.2 - 36);
+    scroller.current.scrollTop = Math.max(0, earliest * pixelsPerMinute - CALENDAR_HOUR_HEIGHT / 2);
     scrolledPeriod.current = period;
-  }, [period, entries]);
+  }, [period, entries, pixelsPerMinute]);
   const nowLocal = studioLocal(now);
   const nowMinute = Number(nowLocal.slice(11, 13)) * 60 + Number(nowLocal.slice(14, 16));
   return <div className="calendar-time-scroll" ref={scroller} tabIndex={0} role="region" aria-label={days.length > 1 ? "Weekly calendar. Scroll to view other hours and days." : "Daily calendar. Scroll to view other hours."}>
-    <div className={`calendar-time-inner${days.length === 1 ? " single-day" : ""}`} style={{ "--calendar-days": days.length } as CSSProperties}>
+    <div className={`calendar-time-inner${days.length === 1 ? " single-day" : ""}`} style={{ "--calendar-days": days.length, "--calendar-hour-height": `${CALENDAR_HOUR_HEIGHT}px`, "--calendar-day-height": `${timelineMinutes * pixelsPerMinute}px` } as CSSProperties}>
       <div className="calendar-time-header"><span className="calendar-time-zone">ET</span>{days.map(day => <button type="button" key={day} className={day === today ? "is-today" : ""} aria-current={day === today ? "date" : undefined} aria-label={`Open ${label(day)}`} onClick={() => onDay(day)}><span>{new Date(`${day}T12:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" })}</span><strong>{Number(day.slice(-2))}</strong></button>)}</div>
-      <div className="calendar-time-body"><div className="calendar-time-axis" aria-hidden="true">{Array.from({ length: 24 }, (_, hour) => <span key={hour} style={{ top: hour * 72 }}>{hour % 12 || 12} {hour < 12 ? "AM" : "PM"}</span>)}</div>
-        {days.map(day => <div className="calendar-time-day" key={day} aria-label={label(day)}>
-          {(calendarDayLayout(entries, day) as Segment[]).map(segment => {
+      <div className="calendar-time-body"><div className="calendar-time-axis" aria-hidden="true">{Array.from({ length: 24 }, (_, hour) => <span key={hour} style={{ top: hour * CALENDAR_HOUR_HEIGHT }}>{hour % 12 || 12} {hour < 12 ? "AM" : "PM"}</span>)}</div>
+        {days.map((day, dayIndex) => <div className="calendar-time-day" key={day} aria-label={label(day)}>
+          {layouts[dayIndex].map(segment => {
             const { item } = segment;
             const minutes = segment.displayEnd - segment.startMinute;
-            return <button type="button" key={item.id} className={`calendar-time-event ${item.kind}${minutes < 50 ? " compact" : ""}`} style={{ top: segment.startMinute * 1.2, height: minutes * 1.2, left: `calc(${segment.column / segment.columns * 100}% + 2px)`, width: `calc(${100 / segment.columns}% - 4px)`, "--calendar-event-color": color(item) } as CSSProperties} aria-label={eventLabel(item)} onClick={() => onEvent(item, day)}>
+            return <button type="button" key={item.id} className={`calendar-time-event ${item.kind}${minutes < 50 ? " compact" : ""}`} style={{ top: segment.startMinute * pixelsPerMinute, height: minutes * pixelsPerMinute - CALENDAR_EVENT_GAP, left: `calc(${segment.column / segment.columns * 100}% + 4px)`, width: `calc(${100 / segment.columns}% - 8px)`, "--calendar-event-color": color(item) } as CSSProperties} aria-label={eventLabel(item)} onClick={() => onEvent(item, day)}>
               <span className="calendar-event-title">{item.kind === "work" && item.appointment && <BookingTypeBadge booking={item.appointment} iconOnly />}<EventStatus item={item} /><strong>{title(item)}</strong></span>
               <span className="calendar-event-time">{segment.continuesBefore ? "Continued · " : ""}{time(item.start)}–{time(item.end)}{segment.continuesAfter ? " · continues" : ""}</span>
               {minutes >= 75 && <span className="calendar-event-people">{item.kind === "work" ? item.employeeIds.length ? item.employeeIds.map(personName).join(", ") : "Unassigned" : item.kind === "block" ? "Blocked" : "Prefers to work"}</span>}
             </button>;
           })}
-          {day === today && <div className="calendar-now" style={{ top: nowMinute * 1.2 }} aria-label={`Current time ${time(new Date(now).toISOString())}`} />}
+          {day === today && <div className="calendar-now" style={{ top: nowMinute * pixelsPerMinute }} aria-label={`Current time ${time(new Date(now).toISOString())}`} />}
         </div>)}
       </div>
     </div>

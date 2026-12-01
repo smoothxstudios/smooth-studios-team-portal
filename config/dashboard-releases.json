@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.55.0",
+  "currentVersion": "2.55.1",
   "releases": [
+    {
+      "id": "2026-11-30-calendar-card-spacing",
+      "version": "2.55.1",
+      "date": "2026-11-30",
+      "category": "Appearance",
+      "title": "Clearer calendar spacing",
+      "changes": [
+        "Day and Week views give short bookings room for their name, type icon, and time, with a visible gap between consecutive cards.",
+        "Bookings at the same time stay side by side. Event positions, hour labels, and the current-time line remain aligned with the booking times."
+      ]
+    },
     {
       "id": "2026-11-30-booking-type-filters",
       "version": "2.55.0",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarDays, calendarDayLayout, calendarMonth, calendarWeek, moveCalendarMonth } from "../lib/schedule-calendar.mjs";
+import { CALENDAR_HOUR_HEIGHT, CALENDAR_EVENT_GAP, calendarDays, calendarDayLayout, calendarMonth, calendarWeek, moveCalendarMonth } from "../lib/schedule-calendar.mjs";
 import { localInstant } from "../lib/team-schedule.mjs";
 
 const entry = (id, start, end) => ({ id, kind: "work", title: "Example rental", start: localInstant(start), end: localInstant(end) });
@@ -52,6 +52,39 @@ test("short events reserve space and coincident starts remain clickable", () => 
   ], "2026-10-16");
   assert.equal(new Set(layout.map(segment => segment.column)).size, 3);
   assert.ok(layout.every(segment => segment.displayEnd - segment.startMinute >= 20));
+});
+
+test("back-to-back half-hour cards fit tap targets with a gap, while simultaneous bookings use separate lanes", () => {
+  const layout = calendarDayLayout([
+    entry("first", "2026-12-01T18:00", "2026-12-01T18:30"),
+    entry("second", "2026-12-01T18:30", "2026-12-01T19:00"),
+    entry("long", "2026-12-01T19:00", "2026-12-01T20:30"),
+    entry("same-time", "2026-12-01T19:00", "2026-12-01T19:30"),
+  ], "2026-12-01");
+  const scale = CALENDAR_HOUR_HEIGHT / 60;
+  for (const segment of layout) {
+    assert.ok((segment.displayEnd - segment.startMinute) * scale - CALENDAR_EVENT_GAP >= 44);
+  }
+  assert.deepEqual(layout.map(segment => segment.startMinute), [1080, 1110, 1140, 1140]);
+  assert.equal(layout[0].columns, 1);
+  assert.equal(layout[1].columns, 1);
+  assert.equal(layout[2].columns, 2);
+  assert.notEqual(layout[2].column, layout[3].column);
+  for (const a of layout) for (const b of layout) {
+    if (a === b || a.column !== b.column || a.startMinute > b.startMinute) continue;
+    const renderedBottom = a.displayEnd * scale - CALENDAR_EVENT_GAP;
+    assert.ok(b.startMinute * scale - renderedBottom >= CALENDAR_EVENT_GAP);
+  }
+});
+
+test("short entries near midnight retain readable targets without changing actual booking times", () => {
+  const item = entry("late", "2026-12-01T23:55", "2026-12-02T00:00");
+  const [segment] = calendarDayLayout([item], "2026-12-01");
+  assert.equal(segment.startMinute, 1435);
+  assert.equal(segment.endMinute, 1440);
+  assert.ok((segment.displayEnd - segment.startMinute) * CALENDAR_HOUR_HEIGHT / 60 - CALENDAR_EVENT_GAP >= 44);
+  assert.equal(segment.item, item);
+  assert.equal(calendarDayLayout([item], "2026-12-02").length, 0);
 });
 
 test("overnight entries clip into the correct Eastern days without midnight duplicates", () => {
