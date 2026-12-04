@@ -6,6 +6,7 @@ import { categorizeAppointment } from "../lib/appointment-categories.mjs";
 
 import {
   buildDashboardPayloads,
+  calendarScheduleBookings,
   decryptPayload,
   encryptPayload,
   normalizeCalendarEvent,
@@ -472,4 +473,25 @@ test("AES-GCM envelope decrypts with the correct password", async () => {
   const plaintext = await webcrypto.subtle.decrypt({ name: "AES-GCM", iv: Buffer.from(envelope.iv, "base64") }, key, Buffer.from(envelope.ciphertext, "base64"));
   assert.deepEqual(JSON.parse(new TextDecoder().decode(plaintext)), original);
   assert.deepEqual(decryptPayload(envelope, "correct horse battery studio"), original);
+});
+
+test("a certificate booking without a price survives schedule sync without inventing a financial record", () => {
+  const certificate = { ...event, summary: "Example Customer: Studio A Rental (Smooth Studios)",
+    description: "Calendar: Smooth Studios<br>Name: Example Customer<br>Certificate Code: SAMPLE_ONLY<br>Backdrop: White" };
+  const privateEvent = { ...certificate, id: "personal", description: "Calendar: Smooth Studios\nName: Personal reminder" };
+  const events = [certificate, privateEvent, { ...certificate, id: "cancelled", status: "cancelled" },
+    { ...certificate, id: "all-day", start: { date: "2026-08-28" } }];
+  const { owner } = buildDashboardPayloads({ calendarEvents: events, config, ledger: { employees: {} }, overrides: {} });
+  assert.equal(owner.rentals.length, 0);
+  const bookings = calendarScheduleBookings(events, owner.rentals, config);
+  assert.equal(bookings.length, 1);
+  const [booking] = bookings;
+  assert.equal(booking.priceCents, null);
+  assert.equal(booking.fullyPaid, undefined);
+  assert.deepEqual(booking.assignedEmployeeIds, ["akiva"]);
+  assert.match(booking.rentalDetails, /Backdrop:\nWhite/);
+  assert.doesNotMatch(booking.rentalDetails, /SAMPLE_ONLY/);
+  const priced = { ...certificate, description: certificate.description + "<br>Price: $0.00" };
+  const updated = buildDashboardPayloads({ calendarEvents: [priced], config, ledger: { employees: {} }, overrides: {} });
+  assert.deepEqual(calendarScheduleBookings([priced], updated.owner.rentals, config).map(r => [r.id, r.priceCents]), [[booking.id, 0]]);
 });

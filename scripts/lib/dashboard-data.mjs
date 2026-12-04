@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes }
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { rentalDetails } from "../../lib/rental-details.mjs";
+import { calendarDescriptionText, rentalDetails } from "../../lib/rental-details.mjs";
 import { categorizeAppointment } from "../../lib/appointment-categories.mjs";
 import { summarizeStripeSnapshot } from "./stripe-data.mjs";
 import { calculateEmployeePayout, initializePayAdjustments } from "./employee-pay.mjs";
@@ -82,11 +82,12 @@ export function parseMoneyToCents(value) {
 
 export function parseCalendarDescription(description = "") {
   const fields = {};
-  for (const line of description.split(/\r?\n/)) {
+  const plain = calendarDescriptionText(description);
+  for (const line of plain.split(/\r?\n/)) {
     const match = line.match(/^\s*(Name|Phone|Email|Price|Paid Online|Calendar)\s*:\s*(.*?)\s*$/i);
     if (match) fields[match[1].toLowerCase().replace(/\s+/g, "")] = match[2];
   }
-  const acuityMatch = description.match(/\bAcuityID\s*=\s*([^\s]+)/i);
+  const acuityMatch = plain.match(/\bAcuityID\s*=\s*([^\s]+)/i);
   if (acuityMatch) fields.acuityId = acuityMatch[1];
   return {
     calendar: fields.calendar ?? null,
@@ -96,6 +97,7 @@ export function parseCalendarDescription(description = "") {
     priceCents: parseMoneyToCents(fields.price),
     paidOnlineCents: parseMoneyToCents(fields.paidonline),
     acuityId: fields.acuityId ?? null,
+    hasCertificate: /^\s*Certificate Code:[^\S\r\n]*\S[^\r\n]*$/im.test(plain),
   };
 }
 
@@ -275,26 +277,13 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
   return { paymentsByEventId, matchedChargeIds, unmatchedPayments };
 }
 
-export function normalizeCalendarEvent(event, config, ledger, paymentOverrides = {}, stripePayment = null, portalRemovals = []) {
-  if (!event || event.status === "cancelled") return null;
+function calendarBooking(event, config, portalRemovals = []) {
+  if (!event || event.status === 'cancelled') return null;
   const start = event.start?.dateTime;
   const end = event.end?.dateTime;
-  if (!start || !end || new Date(end).getTime() < new Date(config.importStart).getTime()) return null;
-
+  if (!(Date.parse(end) > Date.parse(start)) || Date.parse(end) < Date.parse(config.importStart)) return null;
   const parsed = parseCalendarDescription(event.description);
-  if (parsed.priceCents === null) return null;
-  const override = paymentOverrides[event.id];
-  const recordedPaymentCents = stripePayment?.receivedCents ?? parsed.paidOnlineCents;
-  const paidAtLeastPrice = recordedPaymentCents !== null && recordedPaymentCents >= parsed.priceCents;
-  const fullyPaid = typeof override === "boolean" ? override : paidAtLeastPrice && !stripePayment?.disputed;
-  const tipCents = recordedPaymentCents === null ? 0 : Math.max(recordedPaymentCents - parsed.priceCents, 0);
-  const paymentSource = typeof override === "boolean"
-    ? "manual"
-    : stripePayment
-      ? "stripe"
-      : parsed.paidOnlineCents !== null
-        ? "calendar"
-        : "none";
+  if (parsed.priceCents === null && !(parsed.name && parsed.calendar && (parsed.acuityId || parsed.hasCertificate))) return null;
 
   const removedIds = new Set(portalRemovals.filter(a => a.appointmentId === event.id &&
     Date.parse(a.start) === Date.parse(start) && Date.parse(a.end) === Date.parse(end)).map(a => a.employeeId));
@@ -319,18 +308,10 @@ export function normalizeCalendarEvent(event, config, ledger, paymentOverrides =
     ? config.employees.filter(employee => nameKey(customer) && nameKey(customer) === nameKey(employee.name)) : [];
   const teamRenterId = /studio.*rental|rental.*studio/i.test(title) && renterMatches.length === 1 ? renterMatches[0].id : undefined;
   const ownerAccepted = (event.attendees ?? []).some(guest => guest.responseStatus === 'accepted' && (guest.organizer === true || (config.owner?.email && normalizedEmail(guest.email) === normalizedEmail(config.owner?.email))));
-  const employeePayouts = Object.fromEntries(
-    assignedEmployees.filter(employee => employee.id !== teamRenterId).map((employee) => [
-      employee.id,
-      calculateEmployeePayout({ employee, config, ledger, start, end, priceCents: parsed.priceCents, categoryId: category.id, fullyPaid }),
-    ]),
-  );
-
   return {
     id: event.id,
     ...(teamRenterId ? { teamRenterId } : {}),
     ...(ownerAccepted ? { ownerAccepted: true } : {}),
-    stripeMatchKey: privateIdFingerprint(event.id),
     title,
     categoryId: category.id,
     category: category.label,
@@ -341,15 +322,57 @@ export function normalizeCalendarEvent(event, config, ledger, paymentOverrides =
     start,
     end,
     priceCents: parsed.priceCents,
+    paidOnlineCents: parsed.paidOnlineCents,
+    assignedEmployeeIds: assignedEmployees.map(employee => employee.id),
+    calendarInvitations,
+  };
+}
+
+// Finance imports require a quoted price. The live schedule also includes
+// identifiable Acuity bookings for which Calendar omitted that field.
+export function calendarScheduleBookings(calendarEvents, pricedRentals, config) {
+  const appointments = new Map(pricedRentals.map(rental => [rental.id, rental]));
+  for (const event of calendarEvents) {
+    if (!event || appointments.has(event.id)) continue;
+    const booking = calendarBooking(event, config);
+    if (booking && booking.priceCents === null) appointments.set(booking.id, booking);
+  }
+  return [...appointments.values()];
+}
+
+export function normalizeCalendarEvent(event, config, ledger, paymentOverrides = {}, stripePayment = null, portalRemovals = []) {
+  const booking = calendarBooking(event, config, portalRemovals);
+  if (!booking || booking.priceCents === null) return null;
+  const override = paymentOverrides[event.id];
+  const recordedPaymentCents = stripePayment?.receivedCents ?? booking.paidOnlineCents;
+  const paidAtLeastPrice = recordedPaymentCents !== null && recordedPaymentCents >= booking.priceCents;
+  const fullyPaid = typeof override === "boolean" ? override : paidAtLeastPrice && !stripePayment?.disputed;
+  const tipCents = recordedPaymentCents === null ? 0 : Math.max(recordedPaymentCents - booking.priceCents, 0);
+  const paymentSource = typeof override === "boolean"
+    ? "manual"
+    : stripePayment
+      ? "stripe"
+      : booking.paidOnlineCents !== null
+        ? "calendar"
+        : "none";
+
+  const employeePayouts = Object.fromEntries(
+    config.employees.filter(employee => booking.assignedEmployeeIds.includes(employee.id) && employee.id !== booking.teamRenterId).map(employee => [
+      employee.id,
+      calculateEmployeePayout({ employee, config, ledger, start: booking.start, end: booking.end,
+        priceCents: booking.priceCents, categoryId: booking.categoryId, fullyPaid }),
+    ]),
+  );
+  return {
+    ...booking,
+    stripeMatchKey: privateIdFingerprint(event.id),
     paidOnlineCents: recordedPaymentCents,
-    calendarPaidOnlineCents: parsed.paidOnlineCents,
+    calendarPaidOnlineCents: booking.paidOnlineCents,
     tipCents,
     fullyPaid,
     paymentSource,
     ...(stripePayment ? { stripePayment } : {}),
-    ...(typeof override === "boolean" ? { paymentOverride: override } : {}),
-    assignedEmployeeIds: assignedEmployees.map((employee) => employee.id),
-    calendarInvitations,
+    ...(typeof override === 'boolean' ? { paymentOverride: override } : {}),
     employeePayouts,
   };
 }

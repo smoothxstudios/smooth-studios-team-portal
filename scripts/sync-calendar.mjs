@@ -4,7 +4,7 @@ import { createSign } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildDashboardPayloads, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
+import { buildDashboardPayloads, calendarScheduleBookings, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
 import { readTeamSettings, resolveEmployees, teamPasswords } from "./lib/team-settings.mjs";
 import { fetchStripeSnapshot } from "./lib/stripe-data.mjs";
 import { syncPayroll } from "./lib/payroll-sync.mjs";
@@ -119,10 +119,12 @@ const payloadOptions = {
 };
 let payloads = buildDashboardPayloads(payloadOptions);
 if (teamEnabled) {
-  const portal = await syncTeamSchedule(payloads.owner.rentals, passwords.owner, { calendarId,
+  const scheduleBookings = calendarScheduleBookings(calendarEvents, payloads.owner.rentals, config);
+  const portal = await syncTeamSchedule(scheduleBookings, passwords.owner, { calendarId,
     employees: config.employees.filter(employee => employee.accessReady).map(({ id, email, invitationEmails }) => ({ id, email, invitationEmails })) }, calendarReadAt);
+  console.log(`Calendar schedule includes ${scheduleBookings.length - payloads.owner.rentals.length} Acuity bookings without a listed price.`);
   const calendarAssignmentSync = await syncCalendarAssignmentNotes({ calendarId, accessToken, calendarEvents,
-    rentals: payloads.owner.rentals, assignments: portal.calendarAssignments, employees: config.employees });
+    rentals: scheduleBookings, assignments: portal.calendarAssignments, employees: config.employees });
   payloads = buildDashboardPayloads({ ...payloadOptions, portalAssignments: portal.assignments, portalRemovals: portal.calendarAssignments.filter(a => a.staffRemoved) });
   // Owner-only, encrypted setup feedback. Failed note writes do not discard
   // accepted work or stop Calendar/Stripe and payroll refreshes.

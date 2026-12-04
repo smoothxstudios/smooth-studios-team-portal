@@ -171,3 +171,21 @@ test('full Calendar imports reject stale reads and preserve another upload in pr
   assert.equal((await f.call('sync', '/sync/commit', { generation: newer, count: 1, calendarReadAt: readAt(1000) })).status, 409);
   assert.deepEqual(f.rentals().map(r => r.id), ['new']);
 });
+
+test('the owner can see an unpriced booking and a later price updates that same appointment', async t => {
+  const f = await setup();
+  t.after(() => f.close());
+  const booking = rental('certificate-booking', { priceCents: null, acceptedEmployeeIds: ['rayne'] });
+  await f.calendar([booking]);
+  const read = async who => {
+    const response = await f.call(who, '/schedule');
+    assert.equal(response.status, 200);
+    return response.data.appointments.filter(a => a.id === booking.id);
+  };
+  for (const who of ['owner', 'rayne']) {
+    assert.deepEqual((await read(who)).map(a => a.priceCents), [null]);
+  }
+  assert.deepEqual(await read('jordyn'), []);
+  await f.calendar([{ ...booking, priceCents: 5000 }]);
+  assert.deepEqual((await read('owner')).map(a => a.priceCents), [5000]);
+});

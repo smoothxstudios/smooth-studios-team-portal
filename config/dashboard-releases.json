@@ -1,6 +1,22 @@
 {
-  "currentVersion": "2.56.2",
+  "currentVersion": "2.56.3",
   "releases": [
+    {
+      "id": "2026-12-04-certificate-bookings",
+      "version": "2.56.3",
+      "date": "2026-12-04",
+      "category": "Scheduling",
+      "title": "Certificate bookings on Team Schedule",
+      "changes": [
+        "Team Schedule now includes Acuity bookings with a certificate code or booking ID when Calendar omits the price. You can open the details and assign staff. The price displays as “Not listed” until Calendar supplies it."
+      ],
+      "employee": {
+        "title": "Certificate bookings",
+        "changes": [
+          "Assigned certificate bookings appear on your schedule even when Calendar omits the price."
+        ]
+      }
+    },
     {
       "id": "2026-12-01-neutral-dashboard-surfaces",
       "version": "2.56.2",

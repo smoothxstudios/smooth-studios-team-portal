@@ -2,6 +2,7 @@ import { readRentalPayRates } from "./lib/rental-pay-rates.mjs";
 import { rentalPayAt } from "../lib/rental-pay-rates.mjs";
 // Read-only deployment checks. No alerts or assignments are sent.
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { decryptPayload } from './lib/dashboard-data.mjs';
 import { readTeamSettings, resolveEmployees, teamPasswords } from './lib/team-settings.mjs';
 import { teamToken } from '../lib/team-auth.mjs';
@@ -16,6 +17,12 @@ const passwords = teamPasswords(config, settings);
 const { profiles } = JSON.parse(await readFile(new URL('../public/data/access.json', import.meta.url), 'utf8'));
 const ownerPayload = decryptPayload(JSON.parse(await readFile(new URL('../public/data/owner.json', import.meta.url), 'utf8')), passwords.owner);
 const expectedRentals = new Map(ownerPayload.rentals.map(rental => [rental.id, rental]));
+// An optional release trailer verifies a reported slot through the owner's
+// normal schedule endpoint. Only a count is written to the deployment log.
+const releaseEvent = process.env.GITHUB_EVENT_PATH
+  ? JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8')) : {};
+const slotCheck = releaseEvent.head_commit?.message?.match(/^Schedule-Slot-Check: ([a-f0-9]{64})$/m)?.[1];
+
 // Read-only proof that both the live balance and encrypted snapshot use the new policy.
 const ownerProof = await teamToken(passwords.owner, 'owner');
 const payrollResponse = await fetch(`${TEAM_API_URL}/payroll`, { cache: 'no-store', redirect: 'error',
@@ -42,7 +49,7 @@ for (const person of ratePeople) {
     checkedRateRentals++;
   }
 }
-let checkedDetails = 0, checkedRoomRentals = 0;
+let checkedDetails = 0, checkedRoomRentals = 0, unpricedBookings = 0;
 for (const { id, role } of profiles) {
   const password = passwords[id];
   if (!password) throw new Error('A restored account is missing its current credential.');
@@ -58,8 +65,20 @@ for (const { id, role } of profiles) {
   if (!response.ok) throw new Error(`Restored scheduling access failed (${response.status}).`);
   const schedule = await response.json();
   if (!Array.isArray(schedule.appointments) || !Array.isArray(schedule.assignments)) throw new Error('Restored schedule is incomplete.');
+  if (id === 'owner' && slotCheck) {
+    const matches = schedule.appointments.filter(appointment => {
+      const slot = [appointment.start, appointment.end, appointment.title];
+      return createHash('sha256').update(JSON.stringify(slot)).digest('hex') === slotCheck;
+    });
+    console.log(`Reported slot on live owner schedule: ${matches.length} matching booking(s), ${matches.filter(a => a.priceCents === null).length} without a listed price.`);
+  }
   for (const appointment of schedule.appointments) {
     const expected = expectedRentals.get(appointment.id);
+    if (!expected && appointment.priceCents === null) {
+      if (!appointment.customer || appointment.fullyPaid !== undefined) throw new Error('Invalid schedule-only booking.');
+      if (id === 'owner') unpricedBookings++;
+      continue;
+    }
     if (!expected || appointment.rentalDetails !== expected.rentalDetails ||
         appointment.fullyPaid !== expected.fullyPaid || appointment.paidOnlineCents !== expected.paidOnlineCents) {
       throw new Error('Live appointment details or customer balance do not match the imported Calendar data.');
@@ -77,3 +96,4 @@ console.log(`Verified encrypted sign-in data and live scheduling access for ${pr
 console.log(`Verified team profile access and ${ratePeople.length} saved rental pay policies in the synced dashboard.`);
 console.log(`Verified rate-based rental pay on ${checkedRateRentals} accepted rental assignments, including named Studio A/B rentals.`);
 console.log(`Verified live booking details and customer balances on ${checkedDetails} visible rental records, including ${checkedRoomRentals} Studio A/B records across those accounts.`);
+console.log(`Verified ${unpricedBookings} bookings without a listed price on the live owner schedule.`);

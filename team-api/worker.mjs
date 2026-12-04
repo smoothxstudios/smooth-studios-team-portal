@@ -324,7 +324,7 @@ async function route(request, env, ctx) {
     if (!Array.isArray(input.appointments) || input.appointments.length > 100) fail(400, "Import up to 100 appointments at a time.");
     const appointments = input.appointments.map(a => {
       if (!Number.isFinite(Date.parse(a.start)) || !Number.isFinite(Date.parse(a.end)) || Date.parse(a.end) <= Date.parse(a.start) ||
-          !Number.isInteger(a.priceCents) || a.priceCents < 0 || !Array.isArray(a.acceptedEmployeeIds) ||
+          (a.priceCents !== null && (!Number.isSafeInteger(a.priceCents) || a.priceCents < 0)) || !Array.isArray(a.acceptedEmployeeIds) ||
           (a.fullyPaid !== undefined && typeof a.fullyPaid !== "boolean") ||
           (a.paidOnlineCents !== undefined && a.paidOnlineCents !== null &&
             (!Number.isSafeInteger(a.paidOnlineCents) || a.paidOnlineCents < 0))) fail(400, "Invalid appointment snapshot.");

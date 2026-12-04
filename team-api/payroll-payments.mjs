@@ -47,7 +47,7 @@ export async function paymentAccounts(db, user, now = Date.now()) {
       ...(source.kind==='rental' ? {customer:appointment?.customer??''} : {}),
       advanceAppliedCents:applied };
   });
-  const charges=appointments.filter(a=>TEAM.some(p=>p.id!=='owner'&&p.id===a.teamRenterId) && (!employee || a.teamRenterId===employee) &&
+  const charges=appointments.filter(a=>Number.isSafeInteger(a.priceCents) && TEAM.some(p=>p.id!=='owner'&&p.id===a.teamRenterId) && (!employee || a.teamRenterId===employee) &&
     rentalDeductionDateEligible(a.start, deductionStart(a.teamRenterId)) &&
     Date.parse(a.end)<=now && !appointmentCancelled(a,assignments,now)).map(a=>{
     // Payroll uses the original booking price, independently of customer payments.
