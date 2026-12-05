@@ -80,3 +80,17 @@
   .rental-deductions-content li { gap: 4px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .rental-deductions > summary > svg { transition: none; } }
+
+.payment-history { grid-column: 1 / -1; min-width: 0; }
+.payment-history .creative-filters { margin-bottom: 10px; }
+.pay-history-row { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); text-align: left; }
+.pay-history-row > span { display: grid; min-width: 0; gap: 2px; }
+.pay-history-row > span:last-child { text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.pay-history-row strong { font-size: 14px; overflow-wrap: anywhere; }
+.pay-history-row small { color: var(--muted-foreground); font-size: 12px; }
+.pay-history-row:hover { background: var(--muted); }
+.payroll-reminder-fields, .payroll-reminder-fields > label, .payroll-reminder-preview { display: grid; gap: 8px; }
+.payroll-reminder-fields { gap: 16px; }
+.payroll-reminder-fields > .payroll-reminder-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.payroll-reminder-preview { padding: 12px; background: var(--muted); border-radius: 12px; }
+.payroll-reminder-fields p, .payroll-reminder-preview span { font-size: 14px; }
