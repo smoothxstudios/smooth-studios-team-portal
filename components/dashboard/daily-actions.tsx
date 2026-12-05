@@ -1,24 +1,64 @@
 "use client";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
-import type { ReactNode } from "react";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { useClock } from "@/lib/use-clock";
+import { studioLocal, TEAM } from "@/lib/team-schedule.mjs";
+import { ArrowRight, ChevronDown, ChevronRight, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PersonLabel } from "./person-label";
-import { ownerDailyWork, creativeNextActions } from "@/lib/daily-actions.mjs";
+import { ownerDailyWork, dailyWorkPreview, creativeNextActions } from "@/lib/daily-actions.mjs";
 import { formatDate, formatTime } from "@/lib/dashboard-presentation";
 import type { TeamSchedule } from "@/lib/team-api";
 import type { WorkEntry } from "@/lib/schedule-calendar-types";
 import type { CreativeAssignment, CreativeWorkState } from "@/lib/use-creative-work";
 
+function HomeAgendaRow({ item, now, showDate = false, onOpen }: {
+  item: WorkEntry; now: number; showDate?: boolean; onOpen: (item: WorkEntry) => void;
+}) {
+  const ended = Date.parse(item.end) <= now;
+  const live = !ended && Date.parse(item.start) <= now;
+  const action = !ended && (item.status === "unassigned" ? "Assign crew" : item.pendingIds.length ? "Review responses" : "");
+  const crew = item.employeeIds.map(id => TEAM.find(person => person.id === id)?.name ?? id);
+  const details = [live ? "In progress" : ended ? "Ended" : "", action, crew.join(", "), item.customer && item.title].filter(Boolean).join(" · ");
+  return <button type="button" className="daily-action-row home-agenda-row" onClick={() => onOpen(item)}>
+    <time dateTime={item.start}>{formatTime(item.start)}{showDate && <small>{formatDate(item.start, true)}</small>}</time>
+    {item.appointment ? <BookingTypeBadge booking={item.appointment} iconOnly /> : <span className="home-shift-icon"><ClipboardList size={16} aria-hidden="true" /><span className="sr-only">Shift</span></span>}
+    <span className="home-agenda-description"><strong>{item.customer || item.title}</strong>{details && <small>{details}</small>}</span>
+    <ChevronRight size={16} aria-hidden="true" />
+  </button>;
+}
+
 export function OwnerDailyActions({ schedule, loading, onOpen, onSchedule }: { schedule: TeamSchedule | null; loading: boolean; onOpen: (item: WorkEntry) => void; onSchedule: () => void }) {
-  const work = schedule ? ownerDailyWork(schedule) : { today: [], pending: [], unassigned: [] };
-  const futurePending = work.pending.filter((item: WorkEntry) => !work.today.some((today: WorkEntry) => today.id === item.id));
-  const row = (item: WorkEntry, next: string) => <button className="daily-action-row" key={item.id} onClick={() => onOpen(item)}><span className="daily-action-time">{formatTime(item.start)}<small>{formatDate(item.start, true)}</small></span><span className="daily-action-copy">{item.appointment && <BookingTypeBadge booking={item.appointment} />}<strong>{item.customer || item.title}</strong>{item.customer && <small>{item.title}</small>}<span className="daily-people">{item.employeeIds.map(id => <PersonLabel key={id} id={id} />)}</span><span className="daily-next-step">{next}</span></span><ChevronRight size={18} /></button>;
-  return <article className="panel daily-action-list"><div className="panel-heading"><h2>Today’s action list</h2><Button variant="ghost" onClick={onSchedule}>Schedule<ArrowRight size={16} /></Button></div>
+  const now = useClock();
+  const day = studioLocal(now).slice(0, 10);
+  const [expandedDay, setExpandedDay] = useState("");
+  const listId = useId();
+  const expanded = expandedDay === day;
+  const work = schedule ? ownerDailyWork(schedule, now) : { today: [], pending: [], unassigned: [] };
+  const todayIds = new Set(work.today.map((item: WorkEntry) => item.id));
+  const futurePending = work.pending.filter((item: WorkEntry) => !todayIds.has(item.id));
+  const futureUnassigned = work.unassigned.filter((item: WorkEntry) => !todayIds.has(item.id));
+  const preview = dailyWorkPreview(work.today, now);
+  const staffingCount = futurePending.length + futureUnassigned.length;
+  return <article className="panel daily-action-list home-agenda">
+    <div className="panel-heading"><h2>Today’s action list</h2><Button variant="ghost" onClick={onSchedule}>Schedule<ArrowRight size={16} /></Button></div>
     {loading && !schedule ? <p role="status">Checking today’s work…</p> : !schedule ? <p>Today’s work couldn’t load. Use Try again above.</p> : <>
-      <section><h3>Today <span>{work.today.length}</span></h3>{work.today.length ? work.today.map((item: WorkEntry) => row(item, item.status === "unassigned" ? "Assign a person" : item.pendingIds.length ? "Review responses" : Date.parse(item.end) <= Date.now() ? "Review completed booking" : "Open appointment")) : <p className="daily-empty">No rentals or assignments today.</p>}</section>
-      <section><h3>Upcoming responses <span>{futurePending.length}</span></h3>{futurePending.slice(0, 4).map((item: WorkEntry) => row(item, "Review offer or send reminder"))}{!futurePending.length && <p className="daily-empty">{work.pending.length ? "Today’s pending responses are listed above." : "No pending rental responses."}</p>}{futurePending.length > 4 && <Button variant="ghost" onClick={onSchedule}>View all {work.pending.length} pending bookings</Button>}</section>
-      {work.unassigned.some((item: WorkEntry) => !work.today.some((today: WorkEntry) => today.id === item.id)) && <section><h3>Upcoming work needing crew</h3>{work.unassigned.filter((item: WorkEntry) => !work.today.some((today: WorkEntry) => today.id === item.id)).slice(0, 3).map((item: WorkEntry) => row(item, "Assign a person"))}</section>}
+      <div id={listId}>
+        {(expanded ? work.today : preview).map((item: WorkEntry) => <HomeAgendaRow key={item.id} item={item} now={now} onOpen={onOpen} />)}
+        {!work.today.length && <p className="daily-empty">No rentals or assignments today.</p>}
+      </div>
+      {preview.length < work.today.length && <button type="button" className="home-agenda-disclosure" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpandedDay(expanded ? "" : day)}>
+        {expanded ? "Show less" : "View full day (" + work.today.length + ")"}<ChevronDown size={16} aria-hidden="true" />
+      </button>}
+      {staffingCount > 0 && <details className="home-agenda-staffing">
+        <summary className="home-agenda-disclosure">Upcoming staffing ({staffingCount})<ChevronDown size={16} aria-hidden="true" /></summary>
+        {[{ entries: futurePending, label: "Upcoming responses" }, { entries: futureUnassigned, label: "Upcoming work needing crew" }].map(({ entries, label }) => {
+          return entries.length > 0 && <section key={label}><h3>{label} · {entries.length}</h3>
+            {entries.slice(0, 3).map((item: WorkEntry) => <HomeAgendaRow key={item.id} item={item} now={now} onOpen={onOpen} showDate />)}
+            {entries.length > 3 && <Button variant="ghost" onClick={onSchedule}>Open schedule</Button>}
+          </section>;
+        })}
+      </details>}
     </>}
   </article>;
 }
