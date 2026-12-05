@@ -1,6 +1,23 @@
 {
-  "currentVersion": "2.56.3",
+  "currentVersion": "2.57.0",
   "releases": [
+    {
+      "id": "2026-12-05-payroll-reminders",
+      "version": "2.57.0",
+      "date": "2026-12-05",
+      "category": "Payouts",
+      "title": "Biweekly payroll reminders and compact pay history",
+      "changes": [
+        "Choose a payday and Gusto processing speed in Payouts to receive a private reminder on the submission day. Bank holidays move the dates earlier.",
+        "Expand Other work & payments for a searchable list of pay entries. Named set rentals now use the studio rental pay policy."
+      ],
+      "employee": {
+        "title": "Compact earnings history",
+        "changes": [
+          "Expand Other work & payments in Earnings and tap a row to see its details. Named set rentals use your studio rental pay rate."
+        ]
+      }
+    },
     {
       "id": "2026-12-04-certificate-bookings",
       "version": "2.56.3",

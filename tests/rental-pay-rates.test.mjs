@@ -111,3 +111,18 @@ test('sync fails closed when live rates cannot be read and preserves legacy conf
     return Response.json({rates:[{employeeId:'dacari',history:[]}]});
   });
 });
+
+test('studio set rental bookings use the hourly rate for their actual duration', () => {
+  const employee = {id:'person', name:'Crew', email:'crew@example.invalid', compensation:{type:'hourly', hourlyCents:1500}};
+  const config = {studioName:'Fixture', timeZone:'America/New_York', commissionRate:.3, employees:[employee], owner:{id:'owner',name:'Owner'}};
+  const event = {id:'set-rental', summary:'Client: Winter Set Rental (Studio B)', start:{dateTime:'2026-12-06T15:30:00-05:00'},
+    end:{dateTime:'2026-12-06T16:00:00-05:00'}, description:'Price: $40.00\nPaid Online: $40.00', attendees:[{email:employee.email,responseStatus:'accepted'}]};
+  const bookings = buildDashboardPayloads({config, ledger:{employees:{}}, overrides:{}, calendarEvents:[
+    event, {...event,id:'shoot',summary:'Client: Winter Photoshoot Package (Studio B)'},
+  ]}).owner.rentals;
+  const rental = bookings.find(item => item.id === 'set-rental');
+  assert.equal(rental.categoryId, 'studio-rentals');
+  assert.equal(rental.employeePayouts.person.amountCents, 750);
+  assert.equal(rental.employeePayouts.person.compensationConfigured, true);
+  assert.notEqual(bookings.find(item => item.id === 'shoot').categoryId,'studio-rentals');
+});

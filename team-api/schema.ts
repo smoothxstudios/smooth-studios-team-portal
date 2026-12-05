@@ -213,3 +213,18 @@ export const teamRoster = sqliteTable("team_roster", {
   revision: integer("revision").notNull().default(0), updatedAt: text("updated_at").notNull(),
   rentalDeductionStart: text("rental_deduction_start"),
 }, table => [check("team_roster_active", sql`${table.active} IN (0, 1)`)]);
+
+export const payrollReminderSettings = sqliteTable("payroll_reminder_settings", {
+  id: integer("id").primaryKey(),
+  enabled: integer("enabled").notNull().default(0),
+  anchor: text("anchor"),
+  lead: integer("lead").notNull().default(4),
+  revision: integer("revision").notNull().default(0),
+}, table => [
+  check("single_payroll_schedule", sql`${table.id} = 1`),
+  check("payroll_reminder_enabled", sql`${table.enabled} IN (0,1)`),
+  check("payroll_reminder_lead", sql`${table.lead} IN (1,2,4)`),
+]);
+export const payrollReminderReceipts = sqliteTable("payroll_reminder_receipts", {
+  nominal: text("nominal").primaryKey(), payload: text("payload").notNull(), dueAt: integer("due_at").notNull(),
+});
