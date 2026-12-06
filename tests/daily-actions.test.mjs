@@ -19,7 +19,7 @@ test('Home surfaces work needing a decision and actionable employee work in orde
  assert.deepEqual(creativeNextActions(rows,false).map(x=>x.id),['offered','revision','accepted']);
 });
 test('unknown and contradicted payments never become an invented balance',()=>{
- assert.deepEqual(appointmentBalance(rental),{label:'Balance remaining',remaining:7500});
+ assert.deepEqual(appointmentBalance(rental),{label:'Balance due',remaining:7500});
  assert.equal(appointmentBalance({...rental,fullyPaid:true}).remaining,0);
  assert.equal(appointmentBalance({...rental,paidOnlineCents:null}).remaining,null);
  assert.equal(appointmentBalance({...rental,paidOnlineCents:12000}).remaining,null);

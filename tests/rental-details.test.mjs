@@ -31,7 +31,7 @@ test('Studio A and B booking forms survive Calendar normalization, incremental s
       assert.match(appointment.rentalDetails, /Organization Photoshoot/, appointment.title);
       assert.match(appointment.rentalDetails, /What color backdrop do you need set up\?:\nWhite/);
       assert.doesNotMatch(appointment.rentalDetails, /PRIVATE|Accepted in app|Change Appointment/);
-      assert.deepEqual(appointmentBalance(appointment), { label: 'Paid in full', remaining: 0 });
+      assert.deepEqual(appointmentBalance(appointment), { label: 'Balance due', remaining: 0 });
     }
   }
   assert.equal((await f.call('jordyn', '/schedule')).data.appointments.length, 0);

@@ -8,24 +8,36 @@ const { AppointmentDetail } = loadDashboardModule('components/appointment-detail
 const appointment = { id: 'synthetic-rental', title: 'Studio A Rental', customer: 'Example Client',
   start: '2026-10-29T23:00:00Z', end: '2026-10-30T00:00:00Z', priceCents: 5000,
   rentalDetails: 'What color backdrop do you need set up?:\nWhite', acceptedEmployeeIds: ['rayne'] };
-function render(payment) {
+function render(payment, isOwner = false) {
   return renderToStaticMarkup(createElement(AppointmentDetail, {
     item: { ...appointment, appointment: { ...appointment, ...payment }, assignments: [], confirmations: [], pendingIds: [] },
-    userId: 'rayne', token: 'synthetic-token', isOwner: false, busy: false, feedback: null,
-    renderAssignment: () => null, onAssign: () => {}, onRemovePerson: async () => true,
+    userId: isOwner ? 'owner' : 'rayne', token: 'synthetic-token', isOwner, busy: false, feedback: null,
+    onPayment: () => {}, renderAssignment: () => null, onAssign: () => {}, onRemovePerson: async () => true,
   }));
 }
 
-test('employee appointment renders backdrop and confirmed balance without owner payment controls', () => {
-  const paid = render({ fullyPaid: true, paidOnlineCents: 5000 });
-  assert.match(paid, /White/);
-  assert.match(paid, /Paid in full<\/dt><dd>\$0\.00/);
-  assert.doesNotMatch(paid, /Confirm with Smooth|Review payment/);
-  assert.match(render({ fullyPaid: false, paidOnlineCents: 2000 }), /Balance remaining<\/dt><dd>\$30\.00/);
-  assert.match(render({ fullyPaid: false, paidOnlineCents: null }), /Confirm with Smooth/);
-  assert.match(render({ fullyPaid: false, paidOnlineCents: 5000 }), /Payment needs review/);
+test('appointment details distinguish the outstanding amount from a confirmed payment status', () => {
+  for (const isOwner of [false, true]) {
+    for (const paidOnlineCents of [0, 5500]) {
+      const paid = render({ priceCents: 5500, fullyPaid: true, paidOnlineCents }, isOwner);
+      assert.match(paid, /White/);
+      assert.match(paid, /Rental price<\/dt><dd>\$55\.00<\/dd>/);
+      assert.match(paid, /Balance due<\/dt><dd>\$0\.00<\/dd>/);
+      assert.match(paid, />Paid in full<\/p>/);
+      assert.doesNotMatch(paid, /Confirm with Smooth|Review payment/);
+    }
+    const partial = render({ fullyPaid: false, paidOnlineCents: 2000 }, isOwner);
+    assert.match(partial, /Balance due<\/dt><dd>\$30\.00<\/dd>/);
+    assert.doesNotMatch(partial, /Paid in full/);
+    assert.equal(partial.includes('Review payment'), isOwner);
+    for (const paidOnlineCents of [null, 5000]) {
+      const unconfirmed = render({ fullyPaid: false, paidOnlineCents }, isOwner);
+      assert.match(unconfirmed, /Payment needs review/);
+      assert.ok(unconfirmed.includes(isOwner ? 'Unconfirmed' : 'Confirm with Smooth'));
+      assert.doesNotMatch(unconfirmed, /Paid in full|Balance due/);
+    }
+  }
 });
-
 
 const { AssignmentOffer } = loadDashboardModule('components/scheduling/assignment-offer.tsx');
 test('only owners see removal in appointment details for live and completed rentals', () => {
