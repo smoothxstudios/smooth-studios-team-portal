@@ -35,8 +35,20 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
   return <div className="appointment-detail">
     <header>{appointment && <BookingTypeBadge booking={appointment} />}<h2>{item.customer || item.title}</h2>{item.customer && <p>{item.title}</p>}<p>{formatDate(item.start)} · {formatTime(item.start)}–{formatTime(item.end)}{formatDate(item.start) !== formatDate(item.end) ? ` · ends ${formatDate(item.end)}` : ""}</p></header>
     <div className="schedule-dialog-feedback">{feedback}</div>
-    {appointment && <section><h3>{isRental ? "Rental details" : "Booking details"}</h3><RentalDescription details={appointment.rentalDetails} showHeading={false} emptyMessage={isRental ? undefined : "No additional details were included in the booking."} />
-      <dl className="appointment-balance"><div><dt>{isRental ? "Rental price" : "Booking price"}</dt><dd>{appointment.priceCents === null ? "Not listed" : dollars(appointment.priceCents, true)}</dd></div><div><dt>{balance!.label}</dt><dd>{balance!.remaining === null ? (isOwner ? "Unconfirmed" : "Confirm with Smooth") : dollars(balance!.remaining, true)}</dd></div></dl>
+    {appointment && balance && <section><h3>{isRental ? "Rental details" : "Booking details"}</h3><RentalDescription details={appointment.rentalDetails} showHeading={false} emptyMessage={isRental ? undefined : "No additional details were included in the booking."} />
+      <dl className="appointment-balance">
+        <div>
+          <dt>{isRental ? "Rental price" : "Booking price"}</dt>
+          <dd>{appointment.priceCents === null ? "Not listed" : dollars(appointment.priceCents, true)}</dd>
+        </div>
+        <div>
+          <dt>{balance.label}</dt>
+          <dd>{balance.remaining === null ? (isOwner ? "Unconfirmed" : "Confirm with Smooth") : dollars(balance.remaining, true)}</dd>
+        </div>
+      </dl>
+      {appointment.fullyPaid && balance.remaining === 0 && (
+        <p className="appointment-payment-status"><Check size={14} aria-hidden="true" />Paid in full</p>
+      )}
       {isOwner && onPayment && appointment.priceCents !== null && !appointment.fullyPaid && <Button variant="outline" onClick={() => onPayment(appointment.id)}>Review payment</Button>}
     </section>}
     <section><div className="appointment-section-heading"><h3>Assigned people</h3>{isOwner && appointment && <Button disabled={busy} variant="outline" onClick={() => onAssign(appointment.id)}><Plus size={16} />{item.confirmations.length ? "Add person" : "Assign person"}</Button>}</div>

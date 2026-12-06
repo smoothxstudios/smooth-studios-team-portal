@@ -1,6 +1,22 @@
 {
-  "currentVersion": "2.57.1",
+  "currentVersion": "2.57.2",
   "releases": [
+    {
+      "id": "2026-12-05-appointment-balance-due",
+      "version": "2.57.2",
+      "date": "2026-12-05",
+      "category": "Scheduling",
+      "title": "Clearer appointment balances",
+      "changes": [
+        "Appointment details show the amount left to pay under Balance due. A separate checkmark confirms when a booking is paid in full."
+      ],
+      "employee": {
+        "title": "Clearer appointment balances",
+        "changes": [
+          "A fully paid booking shows a zero balance due and a separate Paid in full checkmark."
+        ]
+      }
+    },
     {
       "id": "2026-12-05-compact-home-agenda",
       "version": "2.57.1",
