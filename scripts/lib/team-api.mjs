@@ -3,7 +3,7 @@ import { TEAM_API_URL } from "../../lib/team-schedule.mjs";
 import { calendarRecord, calendarKey } from "../../lib/sync-records.mjs";
 import { syncRecords } from "./incremental-sync.mjs";
 
-export async function syncTeamSchedule(rentals, ownerPassword, calendarConfiguration, calendarReadAt) {
+export async function syncTeamSchedule(rentals, ownerPassword, calendarConfiguration, calendarReadAt, studioBusy) {
   const token = await teamToken(ownerPassword, "sync");
   async function request(path, data) {
     const response = await fetch(`${TEAM_API_URL}${path}`, {
@@ -18,11 +18,11 @@ export async function syncTeamSchedule(rentals, ownerPassword, calendarConfigura
   // Deliberate allowlist: filtered rental descriptions include client contact,
   // quoted price, paid-online amount and setup answers for the assigned team.
   // Stripe identifiers, credentials, admin links and raw descriptions stay out.
-  const appointments = rentals.map(r => calendarRecord({ id: r.id, title: r.title, customer: r.customer ?? "",
+  const appointments = rentals.map(r => calendarRecord({ id: r.id, title: r.title, studioRoom: r.studioRoom, customer: r.customer ?? "",
     teamRenterId: r.teamRenterId, ownerAccepted: r.ownerAccepted, start: r.start, end: r.end, priceCents: r.priceCents, fullyPaid: r.fullyPaid,
     paidOnlineCents: r.paidOnlineCents, rentalDetails: r.rentalDetails ?? "", acceptedEmployeeIds: r.assignedEmployeeIds,
     calendarInvitations: r.calendarInvitations ?? [] }));
-  const synced = await syncRecords({ request, prefix: '/sync', records: appointments, key: calendarKey, field: 'appointments',
+  const synced = await syncRecords({ request, prefix: '/sync', records: appointments, key: calendarKey, field: 'appointments', commitData: { studioBusy },
     time: { calendarReadAt: calendarReadAt ?? new Date().toISOString() } });
   process.stdout.write(`Calendar database sync: ${JSON.stringify(synced.syncStats)}\n`);
   const result = await request("/sync/accepted");

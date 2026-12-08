@@ -10,6 +10,7 @@ import { summarizeStripeSnapshot } from "./stripe-data.mjs";
 import { calculateEmployeePayout, initializePayAdjustments } from "./employee-pay.mjs";
 import { MAX_GUIDELINES } from "../../lib/studio-guidelines.mjs";
 import { organizeGuideline } from "../../lib/guideline-content.mjs";
+import { studioRoom } from "../../lib/studio-calendar.mjs";
 import { CALENDAR_INVITATION_STATUSES } from "../../lib/calendar-invitations.mjs";
 import { rentalDeductionDateEligible } from "../../lib/team-rental-policy.mjs";
 
@@ -313,6 +314,7 @@ function calendarBooking(event, config, portalRemovals = []) {
     ...(teamRenterId ? { teamRenterId } : {}),
     ...(ownerAccepted ? { ownerAccepted: true } : {}),
     title,
+    studioRoom: studioRoom(title, [parsed.calendar, event.location].filter(Boolean).join(" ")),
     categoryId: category.id,
     category: category.label,
     // Room-specific booking names must not lose their form answers just because

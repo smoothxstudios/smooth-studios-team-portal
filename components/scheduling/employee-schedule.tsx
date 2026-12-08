@@ -12,11 +12,11 @@ import { addLocalDays, localInstant, STUDIO_ZONE, studioLocal } from "@/lib/team
 import { date, time } from "./shared";
 
 export function EmployeeScheduleToolbar({ view, onView, onAvailability }: {
-  view: "upcoming" | "past"; onView: (view: "upcoming" | "past") => void; onAvailability: () => void;
+  view: "upcoming" | "studio" | "past"; onView: (view: "upcoming" | "studio" | "past") => void; onAvailability: () => void;
 }) {
   return <div className="employee-schedule-toolbar">
     <nav className="employee-schedule-switch" aria-label="Schedule views">
-      {(["upcoming", "past"] as const).map(value => <Button key={value} variant="ghost" aria-pressed={view === value} onClick={() => onView(value)}>{value === "upcoming" ? "Upcoming" : "Past"}</Button>)}
+      {(["upcoming", "studio", "past"] as const).map(value => <Button key={value} variant="ghost" aria-pressed={view === value} onClick={() => onView(value)}>{value === "upcoming" ? "Upcoming" : value === "studio" ? "Studio calendar" : "Past"}</Button>)}
     </nav>
     <Button variant="outline" onClick={onAvailability}><CalendarDays size={16} />Availability</Button>
   </div>;

@@ -7,7 +7,17 @@ export const state = sqliteTable("team_state", {
   mutation: text("mutation").notNull().default(""),
   generation: text("generation").notNull().default(""),
   syncedAt: text("synced_at"),
+  studioBusy: text("studio_busy"),
 });
+
+export const rentalWorkRequests = sqliteTable("rental_work_requests", {
+  appointmentId: text("appointment_id").notNull(),
+  employeeId: text("employee_id").notNull(),
+  start: text("start").notNull(),
+  end: text("end").notNull(),
+  status: text("status").notNull(),
+}, table => [primaryKey({ columns: [table.appointmentId, table.employeeId] }),
+  check("rental_work_request_status", sql`${table.status} IN ('pending','declined','closed')`)]);
 
 export const ownerDashboardLayout = sqliteTable("owner_dashboard_layout", {
   id: integer("id").primaryKey(), revision: integer("revision").notNull().default(0),
