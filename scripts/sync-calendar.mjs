@@ -4,6 +4,7 @@ import { createSign } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { studioCalendarHolds } from "./lib/studio-calendar.mjs";
 import { buildDashboardPayloads, calendarScheduleBookings, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
 import { readTeamSettings, resolveEmployees, teamPasswords } from "./lib/team-settings.mjs";
 import { fetchStripeSnapshot } from "./lib/stripe-data.mjs";
@@ -121,7 +122,7 @@ let payloads = buildDashboardPayloads(payloadOptions);
 if (teamEnabled) {
   const scheduleBookings = calendarScheduleBookings(calendarEvents, payloads.owner.rentals, config);
   const portal = await syncTeamSchedule(scheduleBookings, passwords.owner, { calendarId,
-    employees: config.employees.filter(employee => employee.accessReady).map(({ id, email, invitationEmails }) => ({ id, email, invitationEmails })) }, calendarReadAt);
+    employees: config.employees.filter(employee => employee.accessReady).map(({ id, email, invitationEmails }) => ({ id, email, invitationEmails })) }, calendarReadAt, studioCalendarHolds(calendarEvents, scheduleBookings, calendarReadAt));
   console.log(`Calendar schedule includes ${scheduleBookings.length - payloads.owner.rentals.length} Acuity bookings without a listed price.`);
   const calendarAssignmentSync = await syncCalendarAssignmentNotes({ calendarId, accessToken, calendarEvents,
     rentals: scheduleBookings, assignments: portal.calendarAssignments, employees: config.employees });

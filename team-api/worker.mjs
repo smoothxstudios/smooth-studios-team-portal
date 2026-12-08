@@ -29,6 +29,7 @@ import { calendarAuthRoute } from "./calendar-auth.mjs";
 import { calendarQueueStatement, calendarTimeImportStatement, flushCalendarAssignments } from "./calendar-delivery.mjs";
 import { calendarTimeChange, recoverDurationCancellation, LEGACY_PAST_NOTE } from "./calendar-time-changes.mjs";
 import { manualNoticesRoute } from "./manual-notices.mjs";
+import { sharedStudioSchedule, rentalRequestRoute, checkRentalRequest, closeRentalRequests, validateStudioHolds } from "./studio-calendar.mjs";
 import { calendarAssignments, visibleAppointments } from "./schedule-access.mjs";
 import { appleCalendarRoute, appleCalendarFeed } from "./apple-calendar.mjs";
 import { calendarRecord, calendarKey, recordManifest, verifyDelta, recordBatches } from "../lib/sync-records.mjs";
@@ -150,7 +151,7 @@ async function route(request, env, ctx) {
   }
   if (request.method === "GET" && url.pathname === "/health") {
     const ready = Boolean(env.TEAM_TOKEN_HASHES && db && await db.prepare("SELECT id FROM team_state WHERE id = 1").first());
-    return { version: 1, ready, teamRosterVersion: 1, studioTasksVersion: 1, pushReady: Boolean(env.VAPID_JWK), identityVersion: 1, availabilityVersion: 1, engagementVersion: 5, notificationVersion: 4, creativeWorkVersion: 4, studioReferenceVersion: 1, payrollVersion: 1, paymentReceiptsVersion: 1, paymentNotificationsVersion: 1, studioQuizVersion: 2, rentalPayRatesVersion: 1, alertsVersion: 3, calendarInvitationsVersion: 1, calendarDeliveryVersion: 1, calendarConnectionVersion: 2, appleCalendarVersion: 1, manualNoticesVersion: 1, reminderTemplatesVersion: 1, dashboardLayoutVersion: 1, eventPlannerVersion: 2, rentalStaffVersion: 1, rentalTimeVersion: 1, incrementalSyncVersion: 1, payrollReviewVersion: 1, manualPayVersion: 2, backgroundSyncVersion: 2, tempCheckVersion: 1, pushReceiptVersion: 2, rentalBalanceReminderVersion: 1, payrollReminderVersion: 1, backgroundSyncReady: Boolean(env.DASHBOARD_SYNC_TOKEN) };
+    return { version: 1, ready, studioCalendarVersion: 1, teamRosterVersion: 1, studioTasksVersion: 1, pushReady: Boolean(env.VAPID_JWK), identityVersion: 1, availabilityVersion: 1, engagementVersion: 5, notificationVersion: 4, creativeWorkVersion: 4, studioReferenceVersion: 1, payrollVersion: 1, paymentReceiptsVersion: 1, paymentNotificationsVersion: 1, studioQuizVersion: 2, rentalPayRatesVersion: 1, alertsVersion: 3, calendarInvitationsVersion: 1, calendarDeliveryVersion: 1, calendarConnectionVersion: 2, appleCalendarVersion: 1, manualNoticesVersion: 1, reminderTemplatesVersion: 1, dashboardLayoutVersion: 1, eventPlannerVersion: 2, rentalStaffVersion: 1, rentalTimeVersion: 1, incrementalSyncVersion: 1, payrollReviewVersion: 1, manualPayVersion: 2, backgroundSyncVersion: 2, tempCheckVersion: 1, pushReceiptVersion: 2, rentalBalanceReminderVersion: 1, payrollReminderVersion: 1, backgroundSyncReady: Boolean(env.DASHBOARD_SYNC_TOKEN) };
   }
   const user = await authenticate(request, env);
   if (url.pathname.startsWith("/sync/")) syncOnly(user);
@@ -254,11 +255,18 @@ async function route(request, env, ctx) {
     return { revision: s.state.revision, syncedAt: s.state.synced_at, availabilityVersion: 1, workPreferences,
       ...(isOwner ? { inactiveEmployeeIds: (await readTeamRoster(db)).filter(person => !person.active).map(person => person.id) } : {}),
       ...(isOwner ? { activeEmployeeIds: Object.keys(JSON.parse(env.TEAM_TOKEN_HASHES)).filter(id => id !== "owner" && id !== "sync") } : {}),
+      ...await sharedStudioSchedule(db, s, user),
       appointments: visibleAppointments(s, assignments, user),
       blocks: s.blocks.filter(b => isOwner || b.userId === user), assignments,
       devices: Object.fromEntries(devices.filter(d => isOwner || d.user_id === user).map(d => [d.user_id, d.count])),
       pushPublicKey: env.VAPID_JWK ? publicPushKey(JSON.parse(env.VAPID_JWK)) : null,
     };
+  }
+  if (request.method === "POST" && ["/rental-work-requests", "/rental-work-requests/decline"].includes(url.pathname)) {
+    const result = await rentalRequestRoute({ db, snapshot: await snapshot(db), user, input: await body(request),
+      decline: url.pathname.endsWith("/decline"), fail, commit, expectedRevision });
+    ctx.waitUntil(flushAlerts(env));
+    return result;
   }
   if (request.method === "POST" && url.pathname === "/rental-staff/remove") {
     owner(user);
@@ -336,7 +344,8 @@ async function route(request, env, ctx) {
         return { employeeId: person(invitation.employeeId, true), status: invitation.status };
       });
       if (new Set(calendarInvitations.map(invitation => invitation.employeeId)).size !== calendarInvitations.length) fail(400, "Repeated Calendar invitation.");
-      return calendarRecord({ id: text(a.id, 300), title: text(a.title, 300), customer: text(a.customer, 200, false),
+      if (a.studioRoom !== undefined && !["A", "B", "both", "unknown", "offsite"].includes(a.studioRoom)) fail(400, "Invalid studio room.");
+      return calendarRecord({ studioRoom: a.studioRoom, id: text(a.id, 300), title: text(a.title, 300), customer: text(a.customer, 200, false),
         start: new Date(a.start).toISOString(), end: new Date(a.end).toISOString(), priceCents: a.priceCents,
         fullyPaid: a.fullyPaid, paidOnlineCents: a.paidOnlineCents,
         ...(a.teamRenterId ? { teamRenterId: person(a.teamRenterId, true) } : {}),
@@ -364,6 +373,7 @@ async function route(request, env, ctx) {
           (input.calendarReadAt !== undefined && Date.parse(calendarReadAt) === Date.parse(s.state.synced_at)))))) {
       fail(409, "A newer Calendar sync is already saved. Retry with a fresh Calendar read.");
     }
+    const studioBusy = validateStudioHolds(input.studioBusy, fail);
     const staged = await jsonRows(db, "SELECT data FROM team_appointments WHERE generation = ?", generation);
     let next = staged, syncStats;
     if (input.incremental === true) {
@@ -397,8 +407,8 @@ async function route(request, env, ctx) {
     }
     const importedTimeChange = assignment => ["duration", "duration_recovered", "same_day"].includes(assignment.calendarChange?.kind) && Date.parse(assignment.start) <= now;
     await commit(db, s.state, mutation => [
-      db.prepare(`UPDATE team_state SET generation = ?, synced_at = ? WHERE id = 1 AND ${guard}`)
-        .bind(input.incremental === true ? s.state.generation : generation, calendarReadAt, mutation),
+      db.prepare(`UPDATE team_state SET generation = ?, synced_at = ?, studio_busy = ? WHERE id = 1 AND ${guard}`)
+        .bind(input.incremental === true ? s.state.generation : generation, calendarReadAt, studioBusy, mutation),
       ...(input.incremental !== true ? [db.prepare(`DELETE FROM sync_imports WHERE kind = 'calendar' AND generation = ? AND ${guard}`)
         .bind(generation, mutation)] : []),
       ...(input.incremental === true ? [
@@ -525,6 +535,10 @@ async function route(request, env, ctx) {
     if (!JSON.parse(env.TEAM_TOKEN_HASHES)[employeeId]) fail(400, "Set up this person’s dashboard account before assigning work.");
     const appointmentId = input.appointmentId ? text(input.appointmentId, 300) : null;
     const appointment = appointmentId && s.appointments.find(a => a.id === appointmentId);
+    if (input.rentalRequest) {
+      const request = await checkRentalRequest(db, s, { ...input.rentalRequest, appointmentId }, employeeId, fail);
+      if (request?.status !== "pending") fail(409, "This work request is no longer pending.");
+    }
     if (appointmentId && !appointment) fail(404, "Appointment not found. Refresh the calendar first.");
     if (appointment && appointment.acceptedEmployeeIds.includes(employeeId)) fail(409, "This person already accepted the Calendar invitation.");
     const existing = appointmentId && s.assignments.find(a => active(a) && a.appointmentId === appointmentId && a.employeeId === employeeId);
@@ -570,7 +584,7 @@ async function route(request, env, ctx) {
     if (finishedTask) return completeStudioTask({ db, item, input, user, state: s.state, commit, saveAssignment, fail, env, ctx, flushAlerts });
     const devices = await db.prepare("SELECT COUNT(*) AS count FROM team_devices WHERE user_id = ?").bind(employeeId).first();
     await commit(db, s.state, mutation => [saveAssignment(db, item, mutation),
-      ...(item.appointmentId ? [startedRental ? calendarTimeImportStatement(db, item, appointment, mutation) : calendarQueueStatement(db, item, mutation)] : [])], assignmentNotifications(item, startedRental || startedTask ? "recorded" : "offered", [employeeId]));
+      ...(item.appointmentId ? [closeRentalRequests(db, item.appointmentId, mutation), startedRental ? calendarTimeImportStatement(db, item, appointment, mutation) : calendarQueueStatement(db, item, mutation)] : [])], assignmentNotifications(item, startedRental || startedTask ? "recorded" : "offered", [employeeId]));
     ctx.waitUntil(flushAlerts(env));
     if (item.appointmentId && !startedRental) ctx.waitUntil(flushCalendarAssignments(env, { assignmentId: item.id, limit: 1 }));
     return { saved: true, notification: startedTask ? "Shift recorded as Confirmed by Smooth. Confirm completion after it ends to add earnings." : startedRental ? "Person recorded as Confirmed by Smooth. Hours and rental earnings update on the next sync; no payment was recorded." : devices.count

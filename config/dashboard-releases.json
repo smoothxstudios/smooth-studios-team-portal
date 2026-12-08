@@ -1,6 +1,22 @@
 {
-  "currentVersion": "2.57.2",
+  "currentVersion": "2.58.0",
   "releases": [
+    {
+      "id": "2026-12-08-shared-studio-calendar",
+      "version": "2.58.0",
+      "date": "2026-12-08",
+      "category": "Scheduling",
+      "title": "Shared studio calendar and rental work requests",
+      "changes": [
+        "Team members can see bookings, photoshoots, and open time in each studio. Review their requests to work unassigned rentals from Team Schedule or Alerts."
+      ],
+      "employee": {
+        "title": "See studio openings and request rentals",
+        "changes": [
+          "Open Schedule → Studio calendar to see what is booked, find open time, and request to work an unassigned rental."
+        ]
+      }
+    },
     {
       "id": "2026-12-05-appointment-balance-due",
       "version": "2.57.2",
