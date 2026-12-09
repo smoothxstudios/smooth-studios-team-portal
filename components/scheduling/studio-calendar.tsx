@@ -12,7 +12,7 @@ import { date, personName, time, type ScheduleMutation } from "./shared";
 
 const roomNames = { A: "Studio A", B: "Studio B", both: "Studios A & B", unknown: "Room unconfirmed", offsite: "Off-site", team: "Studio team" };
 const kindNames = { rental: "Studio rental", photoshoot: "Photoshoot", other: "Booking", busy: "Studio hold", shift: "Studio shift" };
-const requestLabels = { pending: "Request sent", declined: "Request declined", closed: "Request closed", offered: "Offer sent to you", assigned: "Assigned to you" };
+const requestLabels = { pending: "Awaiting approval", declined: "Request declined", closed: "Request closed", offered: "Offer sent to you", assigned: "Confirmed" };
 const eventIcons = { rental: Building2, photoshoot: Camera, other: CalendarDays, busy: CalendarDays, shift: BriefcaseBusiness };
 
 export function StudioCalendar({ calendar, busy, mutate }: {
@@ -93,7 +93,7 @@ export function RentalRequestList({ requests, schedule, busy, onReview, onDeclin
       const booking = schedule.appointments.find(a => a.id === item.appointmentId);
       return <div className="studio-request-review" key={item.appointmentId + "/" + item.employeeId}>
       <span><strong>{personName(item.employeeId)}</strong><small>{booking?.customer ? booking.customer + " · " : ""}{booking?.title} · {date(item.start)} · {time(item.start)}–{time(item.end)}</small></span>
-      <div><Button variant="outline" disabled={busy} onClick={() => onReview(item)}>Review offer</Button><Button variant="ghost" disabled={busy} onClick={() => onDecline(item)}>Decline</Button></div>
+      <div><Button variant="outline" disabled={busy} onClick={() => onReview(item)}>Review request</Button><Button variant="ghost" disabled={busy} onClick={() => onDecline(item)}>Decline</Button></div>
     </div>;
     })}
   </section>;

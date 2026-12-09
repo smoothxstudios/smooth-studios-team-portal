@@ -29,7 +29,7 @@ import { calendarAuthRoute } from "./calendar-auth.mjs";
 import { calendarQueueStatement, calendarTimeImportStatement, flushCalendarAssignments } from "./calendar-delivery.mjs";
 import { calendarTimeChange, recoverDurationCancellation, LEGACY_PAST_NOTE } from "./calendar-time-changes.mjs";
 import { manualNoticesRoute } from "./manual-notices.mjs";
-import { sharedStudioSchedule, rentalRequestRoute, checkRentalRequest, closeRentalRequests, validateStudioHolds } from "./studio-calendar.mjs";
+import { sharedStudioSchedule, rentalRequestRoute, checkRentalRequest, matchingRequest, reviewableRental, previouslyApprovedRequests, closeRentalRequests, validateStudioHolds } from "./studio-calendar.mjs";
 import { calendarAssignments, visibleAppointments } from "./schedule-access.mjs";
 import { appleCalendarRoute, appleCalendarFeed } from "./apple-calendar.mjs";
 import { calendarRecord, calendarKey, recordManifest, verifyDelta, recordBatches } from "../lib/sync-records.mjs";
@@ -405,10 +405,17 @@ async function route(request, env, ctx) {
       corrections.push(...recovered.correctedAlerts.map(alert => ({ ...alert,
         ...assignmentNotifications(recovered.assignment, "duration", [alert.userId])[0] })));
     }
+    const reviewOldRequests = !s.state.rental_requests_reviewed && studioBusy !== null && now - Date.parse(calendarReadAt) <= 2 * 3600_000;
+    const approvedRequests = reviewOldRequests ? await previouslyApprovedRequests(db, { ...s, appointments: next }, now) : [];
+    for (const approved of approvedRequests) {
+      changes.push(approved);
+      queuedIds.add(approved.id);
+      notifications.push(...assignmentNotifications(approved, "request_confirmed", [approved.employeeId]));
+    }
     const importedTimeChange = assignment => ["duration", "duration_recovered", "same_day"].includes(assignment.calendarChange?.kind) && Date.parse(assignment.start) <= now;
     await commit(db, s.state, mutation => [
-      db.prepare(`UPDATE team_state SET generation = ?, synced_at = ?, studio_busy = ? WHERE id = 1 AND ${guard}`)
-        .bind(input.incremental === true ? s.state.generation : generation, calendarReadAt, studioBusy, mutation),
+      db.prepare(`UPDATE team_state SET generation = ?, synced_at = ?, studio_busy = ?, rental_requests_reviewed = ? WHERE id = 1 AND ${guard}`)
+        .bind(input.incremental === true ? s.state.generation : generation, calendarReadAt, studioBusy, reviewOldRequests ? 1 : s.state.rental_requests_reviewed, mutation),
       ...(input.incremental !== true ? [db.prepare(`DELETE FROM sync_imports WHERE kind = 'calendar' AND generation = ? AND ${guard}`)
         .bind(generation, mutation)] : []),
       ...(input.incremental === true ? [
@@ -437,6 +444,7 @@ async function route(request, env, ctx) {
       AND generation != (SELECT generation FROM team_state WHERE id = 1)`).bind(s.state.generation).run();
     if (notifications.length) ctx.waitUntil(flushAlerts(env));
     if (changes.some(assignment => queuedIds.has(assignment.id) && !importedTimeChange(assignment))) ctx.waitUntil(flushCalendarAssignments(env, { limit: 3 }));
+    if (reviewOldRequests) syncStats = { ...syncStats, approvedRentalRequestsRecovered: approvedRequests.length };
     return { synced: next.length, ...(syncStats ? { syncStats } : {}) };
   }
   if (["POST", "PATCH", "DELETE"].includes(request.method) &&
@@ -529,14 +537,23 @@ async function route(request, env, ctx) {
         return { saved: true, notification: "This shift is already scheduled." };
       }
     }
+    if (input.rentalRequest && s.assignments.some(item => item.appointmentId === input.appointmentId && item.employeeId === input.employeeId &&
+        item.status === "accepted" && item.approvedRequest?.start === input.rentalRequest.start && item.approvedRequest?.end === input.rentalRequest.end &&
+        item.start === input.rentalRequest.start && item.end === input.rentalRequest.end)) {
+      return { saved: true, notification: "This rental request is already confirmed." };
+    }
     expectedRevision(input, s.state);
     if (!s.state.synced_at || Date.now() - Date.parse(s.state.synced_at) > 2 * 3600_000) fail(409, "Calendar data is over two hours old. Run a calendar sync before assigning work.");
     const employeeId = person(input.employeeId, true);
     if (!JSON.parse(env.TEAM_TOKEN_HASHES)[employeeId]) fail(400, "Set up this person’s dashboard account before assigning work.");
     const appointmentId = input.appointmentId ? text(input.appointmentId, 300) : null;
     const appointment = appointmentId && s.appointments.find(a => a.id === appointmentId);
-    if (input.rentalRequest) {
-      const request = await checkRentalRequest(db, s, { ...input.rentalRequest, appointmentId }, employeeId, fail);
+    const requestPeriod = input.rentalRequest ?? appointment;
+    const priorRequest = appointment && !input.rentalRequest && reviewableRental(s, appointment, employeeId)
+      ? await matchingRequest(db, appointment, employeeId) : null;
+    const approvingRequest = Boolean(input.rentalRequest || priorRequest?.status === "pending");
+    if (approvingRequest) {
+      const request = await checkRentalRequest(db, s, { ...requestPeriod, appointmentId }, employeeId, fail, "approve");
       if (request?.status !== "pending") fail(409, "This work request is no longer pending.");
     }
     if (appointmentId && !appointment) fail(404, "Appointment not found. Refresh the calendar first.");
@@ -577,17 +594,18 @@ async function route(request, env, ctx) {
       ...(taskPay ? { workType: "studio-task", taskPay } : {}),
       title: appointment ? appointment.title : text(input.title, 160),
       instructions: text(input.instructions || existing?.instructions || "", 2000, false), start, end,
-      status: startedRental || startedTask ? "accepted" : "pending", createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(),
+      status: startedRental || startedTask || approvingRequest ? "accepted" : "pending", createdAt: existing?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(),
+      ...(approvingRequest ? { approvedRequest: { start, end } } : {}),
       ...(startedTask ? { ownerConfirmation: { confirmedBy: "owner", confirmedAt: new Date().toISOString() }, note: "Smooth confirmed this person worked or is working this shift." } : {}),
       ...(startedRental ? { ownerConfirmation: { confirmedBy: "owner", confirmedAt: new Date().toISOString() }, note: "Smooth confirmed this person worked or is working this rental." } : {}),
       ...(input.overrideConflicts ? { conflictOverride: createConflictOverride({ id: existing?.id, employeeId, start, end }, s.assignments) } : {}) };
     if (finishedTask) return completeStudioTask({ db, item, input, user, state: s.state, commit, saveAssignment, fail, env, ctx, flushAlerts });
     const devices = await db.prepare("SELECT COUNT(*) AS count FROM team_devices WHERE user_id = ?").bind(employeeId).first();
     await commit(db, s.state, mutation => [saveAssignment(db, item, mutation),
-      ...(item.appointmentId ? [closeRentalRequests(db, item.appointmentId, mutation), startedRental ? calendarTimeImportStatement(db, item, appointment, mutation) : calendarQueueStatement(db, item, mutation)] : [])], assignmentNotifications(item, startedRental || startedTask ? "recorded" : "offered", [employeeId]));
+      ...(item.appointmentId ? [closeRentalRequests(db, item.appointmentId, mutation), startedRental ? calendarTimeImportStatement(db, item, appointment, mutation) : calendarQueueStatement(db, item, mutation)] : [])], assignmentNotifications(item, startedRental || startedTask ? "recorded" : approvingRequest ? "request_confirmed" : "offered", [employeeId]));
     ctx.waitUntil(flushAlerts(env));
     if (item.appointmentId && !startedRental) ctx.waitUntil(flushCalendarAssignments(env, { assignmentId: item.id, limit: 1 }));
-    return { saved: true, notification: startedTask ? "Shift recorded as Confirmed by Smooth. Confirm completion after it ends to add earnings." : startedRental ? "Person recorded as Confirmed by Smooth. Hours and rental earnings update on the next sync; no payment was recorded." : devices.count
+    return { saved: true, notification: approvingRequest ? "Rental confirmed. The team member can see it on their schedule." : startedTask ? "Shift recorded as Confirmed by Smooth. Confirm completion after it ends to add earnings." : startedRental ? "Person recorded as Confirmed by Smooth. Hours and rental earnings update on the next sync; no payment was recorded." : devices.count
       ? `${item.appointmentId ? "Offer" : "Shift"} saved. A notification was queued for their enabled devices.`
       : `${item.appointmentId ? "Offer" : "Shift"} saved. This employee has no devices enabled for notifications yet; they can see and accept it in their dashboard.` };
   }

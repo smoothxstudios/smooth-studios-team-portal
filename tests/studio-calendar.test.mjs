@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { buildScheduleAgenda } from '../lib/schedule-agenda.mjs';
 import { fixture } from './helpers/notification-fixture.mjs';
 import { addLocalDays, localInstant, studioLocal } from '../lib/team-schedule.mjs';
 import { studioCalendarDay, studioRoom } from '../lib/studio-calendar.mjs';
@@ -38,7 +39,7 @@ test('the shared calendar includes time-only shoots and all-day holds without pr
   assert.doesNotMatch(JSON.stringify(records),/Private Client/);
 });
 
-test('employees request open rentals, owner reviews, normal offer closes requests, and retries are safe', async () => {
+test('an employee’s request stays pending until owner approval confirms the rental on both schedules', async () => {
   const f = await fixture();
   try {
     const read = async user => (await f.call(user,'/schedule')).data;
@@ -77,11 +78,82 @@ test('employees request open rentals, owner reviews, normal offer closes request
     assert.equal((await post('owner','/assignments',offer)).status,200);
     assert.deepEqual((await read('owner')).rentalWorkRequests,[]);
     const assigned=await read('rayne');
-    assert.equal(assigned.assignments[0].status,'pending');
+    assert.equal(assigned.assignments[0].status,'accepted');
+    assert.equal(assigned.studioCalendar.bookings.find(x=>x.id===a.id).request,'assigned');
+    const range = {from:at('12:00'),to:at('18:00')};
+    for (const view of [assigned, await read('owner')]) {
+      const entry = buildScheduleAgenda(view,range).find(x=>x.appointment?.id===a.id);
+      assert.equal(entry.status,'confirmed');
+      assert.deepEqual(entry.pendingIds,[]);
+    }
+    assert.equal((await f.call('owner','/assignments',{...offer,revision:0})).status,200);
+    assert.equal((await read('owner')).assignments.length,1);
+    assert.equal((await post('owner','/assignments',{appointmentId:shoot.id,employeeId:'amia'})).status,200);
+    assert.equal((await read('amia')).assignments.find(x=>x.appointmentId===shoot.id).status,'pending');
     assert.equal(assigned.appointments[0].customer,'Private Client');
     assert.equal((await apply('dacari',a)).status,409);
     await Promise.all(f.pending);
     const alerts=(await f.call('owner','/alerts')).data.alerts;
     assert.equal(alerts.filter(x=>x.title==='Rental work request').length,2);
+    const employeeAlerts=(await f.call('rayne','/alerts')).data.alerts;
+    assert.equal(employeeAlerts.filter(x=>x.title==='Rental confirmed').length,1);
+    assert.ok(!employeeAlerts.some(x=>x.title==='New rental assignment'));
+  } finally { await Promise.allSettled(f.pending); f.close(); }
+});
+
+
+for (const invite of ['needsAction','declined']) test('owner can confirm a requested rental from the assignment form with Google status ' + invite, async () => {
+  const f = await fixture();
+  try {
+    const item = booking('regular-form','Studio B Rental','13:00','14:00');
+    const post = async (user,path,data) => f.call(user,path,{revision:(await f.call(user,'/schedule')).data.revision,...data});
+    const sync = async (generation,appointment) => {
+      assert.equal((await f.call('sync','/sync/import',{generation,appointments:[appointment]})).status,200);
+      assert.equal((await f.call('sync','/sync/commit',{generation,count:1,studioBusy:[]})).status,200);
+    };
+    await sync('before-invite',item);
+    const request = {appointmentId:item.id,start:item.start,end:item.end};
+    assert.equal((await post('jordyn','/rental-work-requests',request)).status,200);
+    await sync('with-invite',{...item,calendarInvitations:[{employeeId:'jordyn',status:invite}]});
+    const owner=(await f.call('owner','/schedule')).data;
+    assert.equal(owner.rentalWorkRequests[0].employeeId,'jordyn');
+    assert.equal((await f.call('jordyn','/schedule')).data.studioCalendar.bookings[0].request,'pending');
+    assert.equal((await post('owner','/assignments',{employeeId:'jordyn',appointmentId:item.id})).status,200);
+    const accepted=(await f.call('owner','/schedule')).data;
+    assert.equal(accepted.assignments[0].status,'accepted');
+    assert.deepEqual(accepted.rentalWorkRequests,[]);
+  } finally { await Promise.allSettled(f.pending); f.close(); }
+});
+
+test('calendar sync recovers only a matching previously approved rental, once', async () => {
+  const f=await fixture();
+  try {
+    const fixtures = [
+      ['approved','closed','Studio A Rental','jordyn'], ['offer-only',null,'Studio A Rental','amia'],
+      ['request-only','pending','Studio A Rental',null], ['declined','declined','Studio B Rental','rayne'],
+      ['wrong-person','closed','Studio A Rental','terrill'], ['new-time','closed','Studio A Rental','dacari'],
+      ['shoot','closed','Photoshoot Package (Studio B)','sorayia']
+    ];
+    const appointments = fixtures.map(([id,,title])=>booking(id,title,'13:00','14:00'));
+    const sql=f.DB.sqlite;
+    for (const [i,[id,status,,employeeId]] of fixtures.entries()) {
+      const item=appointments[i];
+      if (status) sql.prepare('INSERT INTO rental_work_requests VALUES(?,?,?,?,?)').run(id,id==='wrong-person'?'rayne':employeeId??'amia',id==='new-time'?at('12:30'):item.start,item.end,status);
+      if (employeeId) {
+        const assignment={id:'offer-'+id,appointmentId:id,employeeId,title:item.title,start:item.start,end:item.end,status:'pending',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+        sql.prepare('INSERT INTO team_assignments(id,employee_id,data) VALUES (?,?,?)').run(assignment.id,employeeId,JSON.stringify(assignment));
+      }
+    }
+    for(const generation of ['first-repair','next-import']) {
+      assert.equal((await f.call('sync','/sync/import',{generation,appointments})).status,200);
+      const commit=await f.call('sync','/sync/commit',{generation,count:appointments.length,studioBusy:[]});
+      assert.equal(commit.status,200);
+      assert.equal(commit.data.syncStats?.approvedRentalRequestsRecovered,generation==='first-repair'?1:undefined);
+    }
+    const schedule=(await f.call('owner','/schedule')).data;
+    assert.deepEqual(schedule.assignments.filter(a=>a.status==='accepted').map(a=>a.appointmentId),['approved']);
+    assert.deepEqual(schedule.rentalWorkRequests.map(r=>r.appointmentId),['request-only']);
+    await Promise.all(f.pending);
+    assert.equal((await f.call('jordyn','/alerts')).data.alerts.filter(a=>a.title==='Rental confirmed').length,1);
   } finally { await Promise.allSettled(f.pending); f.close(); }
 });

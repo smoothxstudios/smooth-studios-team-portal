@@ -8,6 +8,7 @@ export const state = sqliteTable("team_state", {
   generation: text("generation").notNull().default(""),
   syncedAt: text("synced_at"),
   studioBusy: text("studio_busy"),
+  rentalRequestsReviewed: integer("rental_requests_reviewed").notNull().default(0),
 });
 
 export const rentalWorkRequests = sqliteTable("rental_work_requests", {
