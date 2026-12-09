@@ -41,6 +41,7 @@ export function assignmentNotifications(item, event, recipients, options) {
     const owner = userId === "owner";
     const content = {
       recorded: { title: item.appointmentId ? "Rental work confirmed by Smooth" : "Shift confirmed by Smooth", body: `${detail} Smooth recorded you as working this ${type}. View the saved record in your dashboard.` },
+      request_confirmed: { title: "Rental confirmed", body: `${detail} Smooth approved your request. You’re scheduled to work this rental.` },
       offered: { title: item.appointmentId ? "New rental assignment" : "New shift", body: `${detail} Tap to accept or decline.` },
       accepted: { title: `${name} accepted a ${type}`, body: detail },
       declined: { title: `${name} declined a ${type}`, body: `${detail} Choose another team member.` },

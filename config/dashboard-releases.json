@@ -1,6 +1,22 @@
 {
-  "currentVersion": "2.58.0",
+  "currentVersion": "2.58.1",
   "releases": [
+    {
+      "id": "2026-12-09-confirm-rental-requests",
+      "version": "2.58.1",
+      "date": "2026-12-09",
+      "category": "Scheduling",
+      "title": "Approve and confirm rental requests",
+      "changes": [
+        "Approving a team member’s rental request confirms them on the schedule and sends them a confirmation."
+      ],
+      "employee": {
+        "title": "See when your rental is confirmed",
+        "changes": [
+          "Requested rentals show Awaiting approval. When Smooth approves yours, you’ll see Confirmed on the calendar and receive an alert."
+        ]
+      }
+    },
     {
       "id": "2026-12-08-shared-studio-calendar",
       "version": "2.58.0",
