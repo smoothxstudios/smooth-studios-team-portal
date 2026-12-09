@@ -13,7 +13,7 @@ const guard = 'EXISTS (SELECT 1 FROM team_state WHERE id = 1 AND mutation = ?)';
 function openRental(booking, offers, now, requestedBy) {
   return !booking.cancelled && !booking.ownerAccepted && !booking.teamRenterId && Date.parse(booking.start) > now &&
     bookingType(booking).id === 'rental' && !booking.acceptedEmployeeIds?.length &&
-    !booking.calendarInvitations?.some(guest => guest.employeeId === requestedBy ? guest.status === 'declined' : guest.status !== 'declined') && !offers.some(openOffer);
+    !booking.calendarInvitations?.some(guest => guest.status !== 'declined' && guest.employeeId !== requestedBy) && !offers.some(openOffer);
 }
 function currentStaff(snapshot, booking) {
   const offers = snapshot.assignments.filter(offer => offer.appointmentId === booking.id && samePeriod(offer, booking));

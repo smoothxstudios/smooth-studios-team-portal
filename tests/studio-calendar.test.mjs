@@ -102,7 +102,7 @@ test('an employee’s request stays pending until owner approval confirms the re
 });
 
 
-test('owner can approve a matching request from the regular assignment form, even with a pending Google invite', async () => {
+for (const invite of ['needsAction','declined']) test('owner can confirm a requested rental from the assignment form with Google status ' + invite, async () => {
   const f = await fixture();
   try {
     const item = booking('regular-form','Studio B Rental','13:00','14:00');
@@ -114,7 +114,7 @@ test('owner can approve a matching request from the regular assignment form, eve
     await sync('before-invite',item);
     const request = {appointmentId:item.id,start:item.start,end:item.end};
     assert.equal((await post('jordyn','/rental-work-requests',request)).status,200);
-    await sync('with-invite',{...item,calendarInvitations:[{employeeId:'jordyn',status:'needsAction'}]});
+    await sync('with-invite',{...item,calendarInvitations:[{employeeId:'jordyn',status:invite}]});
     const owner=(await f.call('owner','/schedule')).data;
     assert.equal(owner.rentalWorkRequests[0].employeeId,'jordyn');
     assert.equal((await f.call('jordyn','/schedule')).data.studioCalendar.bookings[0].request,'pending');
