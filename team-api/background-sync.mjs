@@ -1,5 +1,30 @@
 const repository = "https://api.github.com/repos/smoothxstudios/smooth-studios-team-portal";
-const freshFor = 2 * 60_000, leaseFor = 10 * 60_000;
+const workflows = ["calendar-sync.yml", "deploy-team-api.yml"];
+const minute = 60_000;
+const freshFor = 2 * minute, leaseFor = 10 * minute;
+
+// A queued run without a runner can outlive newer successful imports.
+// Give it three timer ticks to start, then let the serialized workflow recover.
+function occupiesSyncSlot(run, now) {
+  if (run.status === "completed") return false;
+  if (run.status === "in_progress") {
+    const lastActivity = Date.parse(run.updated_at || run.run_started_at || run.created_at);
+    return now - lastActivity < 6 * 60 * minute + leaseFor;
+  }
+  return now - Date.parse(run.created_at) < 15 * minute;
+}
+
+async function recentWorkIsActive(send, headers, workflow, now) {
+  const response = await send(`${repository}/actions/workflows/${workflow}/runs?branch=main&per_page=20`,
+    { headers, redirect: "manual", signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) {
+    if (response.body) await response.body.cancel();
+    throw new Error("Workflow status unavailable.");
+  }
+  const data = await response.json();
+  if (!Array.isArray(data.workflow_runs)) throw new Error("Invalid workflow response.");
+  return data.workflow_runs.some(run => occupiesSyncSlot(run, now));
+}
 
 // Cloudflare's existing five-minute trigger avoids relying on delayed GitHub
 // scheduled starts. All writes still run through the serialized sync workflow.
@@ -14,26 +39,23 @@ export async function requestBackgroundSync(env, send = fetch, now = Date.now())
   if (!claim.meta.changes) return { status: "pending" };
   // Workerd supports manual redirects; never forward the bearer token to another host.
   const headers = { authorization: `Bearer ${env.DASHBOARD_SYNC_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "Smooth-Studios-Sync", "x-github-api-version": "2022-11-28" };
-  let status = "unknown", leaseUntil = now + leaseFor;
+  let status = "check_failed", leaseUntil = now + leaseFor;
   try {
-    const response = await send(`${repository}/actions/runs?per_page=20`, { headers, redirect: "manual", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) { status = "check_failed"; if (response.body) await response.body.cancel(); }
-    else {
-      const data = await response.json();
-      if (!Array.isArray(data.workflow_runs)) throw new Error("Invalid workflow response");
-      const running = data.workflow_runs.some(run => [".github/workflows/calendar-sync.yml", ".github/workflows/deploy-team-api.yml"].includes(run.path) && run.status !== "completed");
-      if (running) { status = "running"; leaseUntil = now + 5 * 60_000; }
-      else {
-        const dispatched = await send(`${repository}/actions/workflows/calendar-sync.yml/dispatches`, {
-          method: "POST", headers: { ...headers, "content-type": "application/json" }, redirect: "manual",
-          body: JSON.stringify({ ref: "main" }), signal: AbortSignal.timeout(10_000),
-        });
-        status = dispatched.status === 204 ? "requested" : "dispatch_failed";
-        if (dispatched.body) await dispatched.body.cancel();
-      }
+    const active = await Promise.all(workflows.map(workflow => recentWorkIsActive(send, headers, workflow, now)));
+    if (active.some(Boolean)) {
+      status = "running";
+      leaseUntil = now + 5 * minute;
+    } else {
+      status = "unknown";
+      const dispatched = await send(`${repository}/actions/workflows/calendar-sync.yml/dispatches`, {
+        method: "POST", headers: { ...headers, "content-type": "application/json" }, redirect: "manual",
+        body: JSON.stringify({ ref: "main", inputs: { trigger: "studio-timer" } }), signal: AbortSignal.timeout(10_000),
+      });
+      status = dispatched.ok ? "requested" : "dispatch_failed";
+      if (dispatched.body) await dispatched.body.cancel();
     }
   } catch { /* A lost response may have accepted the dispatch: keep the lease. */ }
-  if (["check_failed", "dispatch_failed"].includes(status)) leaseUntil = now + 5 * 60_000;
+  if (["check_failed", "dispatch_failed"].includes(status)) leaseUntil = now + 5 * minute;
   await env.DB.prepare("UPDATE dashboard_sync_requests SET result = ?, lease_until = ? WHERE id = 1 AND requested_at = ?")
     .bind(status, leaseUntil, now).run();
   return { status };
