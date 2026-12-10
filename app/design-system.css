@@ -810,3 +810,5 @@ html[data-sidebar-motion="preview"] .sidebar-drag-shade { display: block; positi
 @media (max-width: 640px) {
   .home-agenda .home-agenda-row { grid-template-columns: 4.3rem 1.5rem minmax(0, 1fr) 1rem; gap: 8px; }
 }
+
+.photoshoot-time { font-size: 1.5rem; font-variant-numeric: tabular-nums; }

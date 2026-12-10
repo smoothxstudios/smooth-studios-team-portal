@@ -54,3 +54,19 @@ test('only owners see removal in appointment details for live and completed rent
     assert.equal(/>Remove person<|aria-label="Remove rayne from rental"/.test(html), isOwner, `source=${source}, owner=${isOwner}, ended=${ended}`);
   }
 });
+
+test('confirmed photoshoot staff can open the booked-length timer beside the intake answers', () => {
+  const shoot = { title: 'Quick Graduation Package', end: '2026-10-29T23:30:00Z', rentalDetails: 'School?:\nExample University' };
+  const item = { ...appointment, ...shoot, appointment: { ...appointment, ...shoot }, confirmedIds: ['rayne'], assignments: [], confirmations: [], pendingIds: [] };
+  const panel = (item, userId) => renderToStaticMarkup(createElement(AppointmentDetail, {
+    item, userId, isOwner: false, token: 'synthetic-token', busy: false,
+    renderAssignment: () => null, feedback: null,
+  }));
+  const html = panel(item, 'rayne');
+  assert.match(html, /Photoshoot timer/);
+  assert.match(html, /30:00/);
+  assert.match(html, /Example University/);
+  assert.doesNotMatch(panel(item, 'unassigned'), /Photoshoot timer/);
+  assert.doesNotMatch(panel({ ...item, appointment: { ...item.appointment, cancelled: true } }, 'rayne'), /Photoshoot timer/);
+  assert.doesNotMatch(render({}), /Photoshoot timer/);
+});

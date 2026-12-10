@@ -4,7 +4,8 @@ import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes }
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { calendarDescriptionText, rentalDetails } from "../../lib/rental-details.mjs";
+import { calendarDescriptionText, photoshootDetails, rentalDetails } from "../../lib/rental-details.mjs";
+import { bookingType } from "../../lib/booking-type.mjs";
 import { categorizeAppointment } from "../../lib/appointment-categories.mjs";
 import { summarizeStripeSnapshot } from "./stripe-data.mjs";
 import { calculateEmployeePayout, initializePayAdjustments } from "./employee-pay.mjs";
@@ -317,9 +318,9 @@ function calendarBooking(event, config, portalRemovals = []) {
     studioRoom: studioRoom(title, [parsed.calendar, event.location].filter(Boolean).join(" ")),
     categoryId: category.id,
     category: category.label,
-    // Room-specific booking names must not lose their form answers just because
-    // reporting categories still use the older "Studio Rental" name.
-    rentalDetails: /\bstudio\b.*\brental\b|\brental\b.*\bstudio\b/i.test(title) ? rentalDetails(event.description) : "",
+    rentalDetails: bookingType({ title, categoryId: category.id }).id === "photoshoot"
+      ? photoshootDetails(event.description)
+      : /\bstudio\b.*\brental\b|\brental\b.*\bstudio\b/i.test(title) ? rentalDetails(event.description) : "",
     customer,
     start,
     end,
