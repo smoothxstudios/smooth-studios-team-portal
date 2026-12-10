@@ -1,6 +1,23 @@
 {
-  "currentVersion": "2.58.2",
+  "currentVersion": "2.59.0",
   "releases": [
+    {
+      "id": "2026-12-10-photoshoot-intake-timer",
+      "version": "2.59.0",
+      "date": "2026-12-10",
+      "category": "Scheduling",
+      "title": "Photoshoot booking questions and session timer",
+      "changes": [
+        "Photoshoot appointments import client intake questions and answers from Calendar, including existing bookings in the sync window.",
+        "Smooth and confirmed staff can start a countdown for the booked session length in Appointment details."
+      ],
+      "employee": {
+        "title": "Photoshoot questions and timer",
+        "changes": [
+          "Open your confirmed shoot to read the client’s intake answers and start the session timer. The countdown continues when you reopen the appointment on the same device."
+        ]
+      }
+    },
     {
       "id": "2026-12-10-automatic-data-sync",
       "version": "2.58.2",
