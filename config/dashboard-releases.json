@@ -1,6 +1,16 @@
 {
-  "currentVersion": "2.58.1",
+  "currentVersion": "2.58.2",
   "releases": [
+    {
+      "id": "2026-12-10-automatic-data-sync",
+      "version": "2.58.2",
+      "date": "2026-12-10",
+      "category": "Scheduling",
+      "title": "Automatic calendar sync resumes after a stalled request",
+      "changes": [
+        "The studio checks for updates every five minutes, including when the dashboard is closed. A request stuck in the queue can no longer hold up future imports."
+      ]
+    },
     {
       "id": "2026-12-09-confirm-rental-requests",
       "version": "2.58.1",
