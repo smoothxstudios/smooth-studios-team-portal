@@ -15,7 +15,7 @@ function credit(f, id, amount, kind = 'rental', cash = 0) {
   f.DB.sqlite.prepare('INSERT INTO payroll_advance_allocations VALUES (?, ?, ?, ?, ?, ?)').run('advance', kind, id, amount, cash, date);
 }
 function rental(f, id, amount, eligible = 1, generation = 'current') {
-  f.DB.sqlite.prepare('INSERT INTO payroll_rental_earnings VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(generation, 'akiva', id, amount, 0, date, eligible, date);
+  f.DB.sqlite.prepare('INSERT INTO payroll_rental_earnings(generation, employee_id, rental_id, amount_cents, paid_cents, earned_at, eligible, as_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(generation, 'akiva', id, amount, 0, date, eligible, date);
 }
 function appointment(f, id, generation = 'current') {
   f.DB.sqlite.prepare('INSERT INTO team_appointments VALUES (?, ?, ?)').run(generation, id, JSON.stringify({id,title:'Studio A Rental',customer:'Synthetic Customer',start:date,end:'2026-10-10T16:00:00.000Z'}));
