@@ -6,7 +6,7 @@ import { trackImport, cleanImports } from './sync-storage.mjs';
 import { advanceReviewQuery, advanceReviewDetails } from './payroll-reviews.mjs';
 
 const earningRecord = row => payrollRecord({ employeeId: row.employee_id, rentalId: row.rental_id,
-  amountCents: row.amount_cents, paidCents: row.paid_cents, earnedAt: row.earned_at, eligible: row.eligible === 1 });
+  amountCents: row.amount_cents, paidCents: row.paid_cents, earnedAt: row.earned_at, eligible: row.eligible === 1, payRateMissing: row.pay_rate_missing === 1 });
 
 // Every allocation is one SQLite statement: the available advance and unpaid
 // earnings are read in the same write transaction. Concurrent reads, approvals,
@@ -107,11 +107,13 @@ export async function payrollRoute({ request, db, user, env, ctx, body, fail }) 
     if (state.generation === input.generation || (state.synced_at && state.synced_at >= input.asOf)) fail(409, 'A newer payroll snapshot is already active.');
     const rows = input.earnings.map(item => {
       if (!employee(item.employeeId) || typeof item.rentalId !== 'string' || !item.rentalId || item.rentalId.length > 1024 || !cents(item.amountCents) || !cents(item.paidCents) || item.paidCents > item.amountCents || !iso(item.earnedAt) || typeof item.eligible !== 'boolean' || (item.eligible && Date.parse(item.earnedAt) > Date.parse(input.asOf))) fail(400, 'Invalid rental earnings.');
-      return db.prepare(`INSERT INTO payroll_rental_earnings(generation, employee_id, rental_id, amount_cents, paid_cents, earned_at, eligible, as_of)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS(SELECT 1 FROM payroll_state WHERE generation = ?)
-        ON CONFLICT(generation,employee_id,rental_id) DO UPDATE SET amount_cents=excluded.amount_cents, paid_cents=excluded.paid_cents, earned_at=excluded.earned_at, eligible=excluded.eligible, as_of=excluded.as_of
-        WHERE amount_cents != excluded.amount_cents OR paid_cents != excluded.paid_cents OR earned_at != excluded.earned_at OR eligible != excluded.eligible OR as_of != excluded.as_of`)
-        .bind(input.generation, item.employeeId, item.rentalId, item.amountCents, item.paidCents, item.earnedAt, Number(item.eligible), input.asOf, input.generation);
+      if (item.payRateMissing !== undefined && (typeof item.payRateMissing !== 'boolean' ||
+          (item.payRateMissing && (item.eligible || item.amountCents !== 0)))) fail(400, 'Invalid missing pay rate.');
+      return db.prepare(`INSERT INTO payroll_rental_earnings(generation, employee_id, rental_id, amount_cents, paid_cents, earned_at, eligible, pay_rate_missing, as_of)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS(SELECT 1 FROM payroll_state WHERE generation = ?)
+        ON CONFLICT(generation,employee_id,rental_id) DO UPDATE SET amount_cents=excluded.amount_cents, paid_cents=excluded.paid_cents, earned_at=excluded.earned_at, eligible=excluded.eligible, pay_rate_missing=excluded.pay_rate_missing, as_of=excluded.as_of
+        WHERE amount_cents != excluded.amount_cents OR paid_cents != excluded.paid_cents OR earned_at != excluded.earned_at OR eligible != excluded.eligible OR pay_rate_missing != excluded.pay_rate_missing OR as_of != excluded.as_of`)
+        .bind(input.generation, item.employeeId, item.rentalId, item.amountCents, item.paidCents, item.earnedAt, Number(item.eligible), Number(item.payRateMissing === true), input.asOf, input.generation);
     });
     if (input.incremental === true) await trackImport(db, 'payroll', input.generation);
     if (rows.length) await db.batch(rows);
@@ -133,14 +135,15 @@ export async function payrollRoute({ request, db, user, env, ctx, body, fail }) 
         db.prepare('UPDATE payroll_state SET synced_at = ?, mutation = ? WHERE id = 1 AND generation = ? AND synced_at IS ?')
           .bind(input.asOf, mutation, state.generation, state.synced_at),
         ...recordBatches(staged.map(earningRecord)).map(rows => db.prepare(`INSERT INTO payroll_rental_earnings
-          (generation, employee_id, rental_id, amount_cents, paid_cents, earned_at, eligible, as_of)
+          (generation, employee_id, rental_id, amount_cents, paid_cents, earned_at, eligible, pay_rate_missing, as_of)
           SELECT ?, json_extract(value,'$.employeeId'), json_extract(value,'$.rentalId'), json_extract(value,'$.amountCents'),
-            json_extract(value,'$.paidCents'), json_extract(value,'$.earnedAt'), json_extract(value,'$.eligible'), ?
+            json_extract(value,'$.paidCents'), json_extract(value,'$.earnedAt'), json_extract(value,'$.eligible'), COALESCE(json_extract(value,'$.payRateMissing'), 0), ?
           FROM json_each(?) WHERE ${guard}
           ON CONFLICT(generation,employee_id,rental_id) DO UPDATE SET amount_cents=excluded.amount_cents,
-            paid_cents=excluded.paid_cents, earned_at=excluded.earned_at, eligible=excluded.eligible, as_of=excluded.as_of
+            paid_cents=excluded.paid_cents, earned_at=excluded.earned_at, eligible=excluded.eligible, pay_rate_missing=excluded.pay_rate_missing, as_of=excluded.as_of
           WHERE payroll_rental_earnings.amount_cents != excluded.amount_cents OR payroll_rental_earnings.paid_cents != excluded.paid_cents
-            OR payroll_rental_earnings.earned_at != excluded.earned_at OR payroll_rental_earnings.eligible != excluded.eligible`)
+            OR payroll_rental_earnings.earned_at != excluded.earned_at OR payroll_rental_earnings.eligible != excluded.eligible
+            OR payroll_rental_earnings.pay_rate_missing != excluded.pay_rate_missing`)
           .bind(state.generation, input.asOf, JSON.stringify(rows), mutation)),
         db.prepare(`DELETE FROM payroll_rental_earnings WHERE generation = ?
           AND json_array(employee_id, rental_id) IN (SELECT value FROM json_each(?)) AND ${guard}`)

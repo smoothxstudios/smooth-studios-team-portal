@@ -1,5 +1,6 @@
 "use client";
 import { IncludeInactive, useTeamRoster } from "@/components/team-roster";
+import { MissingAppointmentRates } from "@/components/dashboard/missing-appointment-rates";
 import { RentalDeductions } from "@/components/dashboard/rental-deductions";
 import { PersonAvatar } from "@/components/team-profile";
 import { teamEarnings } from "@/lib/team-summary.mjs";
@@ -29,12 +30,14 @@ export function PayoutPage({
   onContinue,
   rentals,
   setPayoutEmployee,
+  token,
   payroll,
   creative = [],
   addPay,
   paycheckNotice,
   payrollReminder,
 }: {
+  token: string;
   addPay?: ReactNode;
   paycheckNotice?: ReactNode;
   payrollReminder?: ReactNode;
@@ -58,7 +61,7 @@ export function PayoutPage({
   return (
     <section className={`payout-layout${isOwner ? "" : " employee-payout-layout"}`}>
       {isOwner && <article className="panel team-payout-breakdown"><div className="team-payout-heading"><div><h2>Pay by team member</h2><p>Earned pay and payments</p></div><div className="team-payout-actions">{addPay}{paycheckNotice}{payrollReminder}</div></div>
-        <IncludeInactive /><p className="schedule-small">Inactive members with an outstanding payment balance remain visible.</p><div className="team-payout-people">{teamEarnings(employees, rentals, creative).filter(person => roster?.visible(person.id) !== false || (payroll?.accounts?.find(account => account.employeeId === person.id)?.payableCents ?? person.owed) > 0).map(person => {
+        <IncludeInactive /><p className="schedule-small">Inactive members with an outstanding payment balance remain visible.</p><div className="team-payout-people">{teamEarnings(employees, rentals, creative).filter(person => roster?.visible(person.id) !== false || person.missingRates > 0 || (payroll?.accounts?.find(account => account.employeeId === person.id)?.payableCents ?? person.owed) > 0).map(person => {
           const account = payroll?.accounts?.find(item => item.employeeId === person.id);
           const rentalDeduction = account ? Math.min(account.grossOwedCents, account.rentalBalanceCents) : 0;
           return <section className="team-payout-person" key={person.id}>
@@ -83,7 +86,9 @@ export function PayoutPage({
                   </div>
                 </details>}
               </div>}
-              {person.missingRates > 0 && <p className="schedule-warning">Pay rate needed for {person.missingRates} appointment{person.missingRates === 1 ? "" : "s"}.</p>}
+              {person.missingRates > 0 && <MissingAppointmentRates employee={person} token={token}
+                bookings={rentals.filter(item => item.assignedEmployeeIds.includes(person.id) && item.employeePayouts[person.id]?.compensationConfigured === false)
+                  .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))} />}
             </div>
             <Button className="team-payout-record" variant="outline" aria-label={`Record payment for ${person.name}`} onClick={() => { setPayoutEmployee(person.id); onContinue(); }}>Record payment</Button>
           </section>;

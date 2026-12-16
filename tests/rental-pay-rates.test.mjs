@@ -102,13 +102,13 @@ test('sync fails closed when live rates cannot be read and preserves legacy conf
   const config={commissionRate:.3,employees:[{id:'dacari',compensation:{type:'hourly',hourlyCents:1500}}]};
   const password='synthetic-owner-password-at-least-20-characters';
   await assert.rejects(syncRentalPayRates(config,password,async()=>Response.json({error:'unavailable'},{status:503})),/preserved/);
-  await assert.rejects(syncRentalPayRates(config,password,async()=>Response.json({rates:[]})),/missing/);
-  const result=await syncRentalPayRates(config,password,async()=>Response.json({rates:[{employeeId:'dacari',history:[{revision:1,effectiveAt:'2026-11-09T18:00:00Z',compensation:{type:'hourly',hourlyCents:2000}}]}]}));
+  await assert.rejects(syncRentalPayRates(config,password,async()=>Response.json({corrections:[],rates:[]})),/missing/);
+  const result=await syncRentalPayRates(config,password,async()=>Response.json({corrections:[],rates:[{employeeId:'dacari',history:[{revision:1,effectiveAt:'2026-11-09T18:00:00Z',compensation:{type:'hourly',hourlyCents:2000}}]}]}));
   assert.equal(result[0].compensation.hourlyCents,1500);
   assert.equal(result[0].rentalPayHistory[0].compensation.hourlyCents,2000);
   await readRentalPayRates(config,password,async(_url,options)=>{
     assert.equal(options.method,'GET');assert.equal(options.body,undefined);
-    return Response.json({rates:[{employeeId:'dacari',history:[]}]});
+    return Response.json({corrections:[],rates:[{employeeId:'dacari',history:[]}]});
   });
 });
 
@@ -125,4 +125,42 @@ test('studio set rental bookings use the hourly rate for their actual duration',
   assert.equal(rental.employeePayouts.person.amountCents, 750);
   assert.equal(rental.employeePayouts.person.compensationConfigured, true);
   assert.notEqual(bookings.find(item => item.id === 'shoot').categoryId,'studio-rentals');
+});
+
+test('owner can fill one synced missing rate once without changing settled, other, or future rates', async t => {
+  const f = await fixture(); t.after(f.close);
+  await seed(f);
+  const db = f.DB.sqlite;
+  const insert = db.prepare(`INSERT INTO payroll_rental_earnings
+    (generation,employee_id,rental_id,amount_cents,paid_cents,earned_at,eligible,as_of,pay_rate_missing)
+    VALUES ('','dacari',?,0,0,'2026-12-01T12:00:00Z',0,'2026-12-02T12:00:00Z',?)`);
+  for (const [id, missing] of [['open',1],['cash',1],['credit',1],['configured',0]]) insert.run(id, missing);
+  db.prepare("INSERT INTO payroll_rental_settlements VALUES ('dacari','cash',1000,0)").run();
+  db.prepare("INSERT INTO payroll_advances VALUES ('advance','dacari',500,'2026-11-01','unpaid-and-future')").run();
+  db.prepare("INSERT INTO payroll_advance_allocations VALUES ('advance','rental','credit',500,0,'2026-11-01')").run();
+  const path = '/rental-pay-corrections', correction = { ...baseline, rentalId: 'open' };
+  for (const user of ['dacari','sync']) {
+    assert.equal((await f.call(user, path)).status, 403);
+    assert.equal((await f.call(user, path, correction)).status, 403);
+  }
+  for (const id of ['unknown', 'cash', 'credit', 'configured']) {
+    assert.equal((await f.call('owner', path, { ...correction, rentalId: id })).status, 409);
+  }
+  assert.equal((await f.call('owner', path, { ...correction, employeeId: 'jordyn' })).status, 409);
+  assert.equal((await f.call('owner', path, { ...correction, compensation: {type:'hourly',hourlyCents:-1} })).status,400);
+
+  const [first, retry] = await Promise.all([f.call('owner', path, correction), f.call('owner', path, correction)]);
+  assert.equal(first.status, 200); assert.equal(retry.status, 200);
+  assert.equal([first,retry].filter(result => result.data.duplicate).length, 1);
+  assert.equal((await f.call('owner', path, { ...correction, compensation:{ type:'commission',rate:.4 } })).status, 409);
+  assert.equal((await f.call('owner', path)).data.corrections.length, 1);
+  const result = (await f.call('sync', '/sync/rental-pay-rates')).data;
+  assert.equal(result.rates[0].history.length, 0);
+  const [employee] = await readRentalPayRates({ employees:[{id:'dacari'}] }, 'test-only-password',
+    async () => Response.json(result));
+  const saved = employee.rentalPayCorrections.open;
+  assert.deepEqual(saved.compensation, correction.compensation);
+  assert.equal(saved.recordedPaidAmountCents, 0);
+  assert.ok(Number.isFinite(Date.parse(saved.createdAt)));
+  assert.equal(Object.keys(employee.rentalPayCorrections).length, 1);
 });

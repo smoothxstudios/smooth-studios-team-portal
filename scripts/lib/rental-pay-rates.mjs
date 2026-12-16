@@ -16,6 +16,18 @@ async function loadRentalPayRates(config, ownerPassword, send, initialize) {
   if (!response.ok) throw new Error(`Rental pay rates could not load (${response.status}). Existing earnings were preserved.`);
   const result = await response.json();
   if (!Array.isArray(result.rates)) throw new Error('Rental pay rates were incomplete. Existing earnings were preserved.');
+  if (!Array.isArray(result.corrections)) throw new Error('Appointment pay corrections were missing. Existing earnings were preserved.');
+  const byEmployee = new Map();
+  for (const item of result.corrections) {
+    if (typeof item.employeeId !== 'string' || typeof item.rentalId !== 'string' || !item.rentalId ||
+        item.recordedPaidAmountCents !== 0 || !Number.isFinite(Date.parse(item.createdAt))) {
+      throw new Error('An appointment pay correction was invalid. Existing earnings were preserved.');
+    }
+    const corrections = byEmployee.get(item.employeeId) ?? Object.create(null);
+    if (Object.hasOwn(corrections, item.rentalId)) throw new Error('An appointment pay correction was duplicated.');
+    corrections[item.rentalId] = { compensation: validateRentalPay(item.compensation), recordedPaidAmountCents: 0, createdAt: item.createdAt };
+    byEmployee.set(item.employeeId, corrections);
+  }
   return config.employees.map(employee => {
     const rate = result.rates.find(row => row.employeeId === employee.id);
     if (!rate || !Array.isArray(rate.history)) throw new Error('A rental pay rate was missing. Existing earnings were preserved.');
@@ -23,6 +35,6 @@ async function loadRentalPayRates(config, ownerPassword, send, initialize) {
       if (!Number.isFinite(Date.parse(change.effectiveAt)) || !Number.isSafeInteger(change.revision) || change.revision <= 0) throw new Error('A rental rate change was invalid. Existing earnings were preserved.');
       return { effectiveAt: change.effectiveAt, revision: change.revision, compensation: validateRentalPay(change.compensation) };
     });
-    return { ...employee, rentalPayHistory: history };
+    return { ...employee, rentalPayHistory: history, rentalPayCorrections: byEmployee.get(employee.id) ?? Object.create(null) };
   });
 }

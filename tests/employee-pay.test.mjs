@@ -99,3 +99,38 @@ test("named Studio A and B rentals apply confirmed hourly pay to past and future
     assert.equal(rental.employeePayouts.dacari.paidAmountCents, rental.start.startsWith('2026') ? 2250 : 0, 'existing payment coverage is retained');
   }
 });
+
+test('a correction pays only the selected person and appointment and does not mark new pay as already paid', () => {
+  const employeeId = 'sorayia';
+  const correction = { compensation: { type: 'hourly', hourlyCents: 1500 }, createdAt: '2026-12-16T17:00:00.000Z', recordedPaidAmountCents: 0 };
+  const configured = { ...config, employees: config.employees.map(person => ({
+    ...person, email: `${person.id}@example.invalid`, ...(person.id === employeeId && { rentalPayCorrections: { shoot: correction } }),
+  })) };
+  const event = { id: 'shoot', summary: 'Client: Winter White — Christmas Photoshoot', start: { dateTime: '2026-12-01T16:00:00-05:00' },
+    end: { dateTime: '2026-12-01T16:30:00-05:00' }, description: 'Price: $100.00\nPaid Online: $100.00',
+    attendees: ['sorayia','terrill'].map(id => ({ email: `${id}@example.invalid`, responseStatus: 'accepted' })) };
+  const record = {};
+  markEmployeeThrough(record, '2026-12-05', '2026-12-06T12:00:00.000Z');
+  const options = { calendarEvents: [event, { ...event, id: 'other' }], config: configured, ledger: { employees: { sorayia: record } }, overrides: {} };
+  const result = buildDashboardPayloads(options);
+  const corrected = result.owner.rentals.find(r => r.id === event.id);
+  assert.equal(corrected.employeePayouts.sorayia.compensationConfigured, true);
+  assert.equal(corrected.employeePayouts.sorayia.amountCents, 750);
+  assert.equal(corrected.employeePayouts.sorayia.paidAmountCents, 0);
+  assert.equal(corrected.employeePayouts.sorayia.outstandingCents, 750);
+  assert.equal(corrected.employeePayouts.terrill.compensationConfigured, false);
+  assert.equal(result.owner.rentals.find(r => r.id === 'other').employeePayouts.sorayia.compensationConfigured, false);
+  assert.equal(result.sorayia.user.rentalPayCorrections, undefined);
+  assert.equal(result.terrill.rentals[0].employeePayouts.sorayia, undefined);
+
+  const employee = configured.employees.find(e => e.id === employeeId);
+  const calculate = () => payout({ employee, ledger: options.ledger, rentalId: event.id, categoryId: corrected.categoryId,
+    start: corrected.start, end: corrected.end, now: Date.parse('2026-12-17') });
+  markEmployeeThrough(record, '2026-11-30', '2026-12-17T12:00:00.000Z');
+  assert.equal(calculate().paidAmountCents, 0);
+  markEmployeeThrough(record, '2026-12-01', '2026-12-17T13:00:00.000Z');
+  assert.equal(calculate().paidAmountCents, 750);
+  const portal = buildDashboardPayloads({ ...options, calendarEvents: [{ ...event, attendees: [] }],
+    portalAssignments: [{ appointmentId: event.id, employeeId, start: corrected.start, end: corrected.end }] });
+  assert.equal(portal.sorayia.rentals[0].employeePayouts.sorayia.amountCents, 750);
+});

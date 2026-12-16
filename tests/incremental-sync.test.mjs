@@ -189,3 +189,16 @@ test('the owner can see an unpriced booking and a later price updates that same 
   await f.calendar([{ ...booking, priceCents: 5000 }]);
   assert.deepEqual((await read('owner')).map(a => a.priceCents), [5000]);
 });
+
+test('payroll sync distinguishes missing rates from other zero-value earnings', async t => {
+  const f = await setup(); t.after(() => f.close());
+  const zero = earning('unpriced', { eligible: false, amountCents: 0 });
+  const missing = { ...zero, payRateMissing: true };
+  await f.payroll([zero]);
+  assert.equal(f.earnings()[0].pay_rate_missing, 0);
+  assert.equal((await f.payroll([missing])).syncStats.updated, 1);
+  assert.equal(f.earnings()[0].pay_rate_missing, 1);
+  assert.equal((await f.payroll([missing])).syncStats.unchanged, 1);
+  await f.payroll([earning('unpriced', { amountCents: 750 })]);
+  assert.equal(f.earnings()[0].pay_rate_missing, 0);
+});

@@ -40,12 +40,14 @@ let checkedRateRentals = 0;
 for (const person of ratePeople) {
   const actual = ownerPayload.employees.find(employee => employee.id === person.id)?.compensation;
   if (JSON.stringify(actual) !== JSON.stringify(rentalPayAt(person, effectiveConfig, ownerPayload.generatedAt))) throw new Error('A saved rental rate is missing from the synced dashboard.');
-  for (const rental of ownerPayload.rentals.filter(rental => isStudioRentalTitle(rental.title) && rental.employeePayouts?.[person.id])) {
+  for (const rental of ownerPayload.rentals.filter(rental => rental.employeePayouts?.[person.id])) {
+    const correction = Object.hasOwn(person.rentalPayCorrections ?? {}, rental.id) && person.rentalPayCorrections[rental.id];
+    if (!correction && !isStudioRentalTitle(rental.title)) continue;
     const pay = rental.employeePayouts[person.id];
-    const policy = rentalPayAt(person, effectiveConfig, rental.start);
+    const policy = correction?.compensation ?? rentalPayAt(person, effectiveConfig, rental.start);
     if (policy.type === 'pending') continue;
     const expected = policy.type === 'hourly' ? Math.round((Date.parse(rental.end) - Date.parse(rental.start)) / 3600000 * policy.hourlyCents) : Math.round(rental.priceCents * policy.rate);
-    if (rental.categoryId !== 'studio-rentals' || !pay.compensationConfigured || pay.amountCents !== expected) throw new Error('A named studio rental is missing its configured rental earnings.');
+    if ((!correction && rental.categoryId !== 'studio-rentals') || !pay.compensationConfigured || pay.amountCents !== expected) throw new Error('An appointment is missing its configured earnings.');
     checkedRateRentals++;
   }
 }

@@ -1,6 +1,16 @@
 {
-  "currentVersion": "2.59.1",
+  "currentVersion": "2.60.0",
   "releases": [
+    {
+      "id": "2026-12-16-appointment-pay-corrections",
+      "version": "2.60.0",
+      "date": "2026-12-16",
+      "category": "Payouts",
+      "title": "Resolve missing appointment pay",
+      "changes": [
+        "In Payouts, review the bookings missing a pay rate for each team member. Choose an hourly rate or percentage for an individual booking and preview the amount before saving."
+      ]
+    },
     {
       "id": "2026-12-16-multiweek-availability",
       "version": "2.59.1",
