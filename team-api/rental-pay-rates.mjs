@@ -2,6 +2,47 @@ import { TEAM } from '../lib/team-schedule.mjs';
 import { sameRentalPay, validateRentalPay } from '../lib/rental-pay-rates.mjs';
 const employees = new Set(TEAM.filter(person => person.id !== 'owner').map(person => person.id));
 
+function correctionRecord(row) {
+  return { employeeId: row.employee_id, rentalId: row.rental_id, compensation: JSON.parse(row.compensation),
+    recordedPaidAmountCents: 0, createdAt: row.created_at };
+}
+
+async function readCorrections(db) {
+  const { results } = await db.prepare('SELECT employee_id, rental_id, compensation, created_at FROM appointment_rate_corrections').all();
+  return results.map(correctionRecord);
+}
+
+export async function rentalPayCorrectionRoute({ request, db, user, body, fail }) {
+  if (user !== 'owner') fail(403, 'Only Smooth can review and correct appointment pay.');
+  if (request.method === 'GET') return { corrections: await readCorrections(db) };
+  if (request.method !== 'POST') fail(405, 'This appointment pay action is unavailable.');
+
+  const { employeeId, rentalId, compensation: inputPay } = await body(request);
+  if (!employees.has(employeeId) || typeof rentalId !== 'string' || !rentalId.trim() || rentalId.length > 1000)
+    fail(400, 'Choose an appointment and team member.');
+  let pay;
+  try { pay = validateRentalPay(inputPay); } catch (error) { fail(400, error.message); }
+
+  // Recheck eligibility as part of the write. Another device, a payroll sync,
+  // or a payment may have resolved this warning since the owner opened it.
+  const result = await db.prepare(`INSERT INTO appointment_rate_corrections (employee_id, rental_id, compensation, created_at)
+    SELECT r.employee_id, r.rental_id, ?, ? FROM payroll_rental_earnings r
+    JOIN payroll_state s ON s.id=1 AND s.generation=r.generation
+    WHERE r.employee_id=? AND r.rental_id=? AND r.pay_rate_missing=1 AND r.amount_cents=0 AND r.paid_cents=0
+      AND NOT EXISTS (SELECT 1 FROM payroll_rental_settlements p WHERE p.employee_id=r.employee_id
+                      AND p.rental_id=r.rental_id AND p.settled_cents>0)
+      AND NOT EXISTS (SELECT 1 FROM payroll_advance_allocations p JOIN payroll_advances a ON a.id=p.advance_id
+                      WHERE a.employee_id=r.employee_id AND p.source_kind='rental' AND p.source_id=r.rental_id)
+    ON CONFLICT(employee_id,rental_id) DO NOTHING`)
+    .bind(JSON.stringify(pay), new Date().toISOString(), employeeId, rentalId).run();
+  const row = await db.prepare('SELECT * FROM appointment_rate_corrections WHERE employee_id=? AND rental_id=?')
+    .bind(employeeId, rentalId).first();
+  if (!row) fail(409, 'The latest payroll sync must show a missing rate and no recorded payments for this appointment. Refresh Payouts.');
+  const correction = correctionRecord(row);
+  if (!sameRentalPay(correction.compensation, pay)) fail(409, 'A different rate was already saved for this appointment. Refresh Payouts.');
+  return { saved: true, duplicate: !result.meta.changes, correction };
+}
+
 export async function readRentalPayRates(db) {
   // One snapshot keeps the revision and its history consistent during a save.
   const { results } = await db.prepare(`SELECT p.employee_id, p.baseline, p.revision,
@@ -19,7 +60,7 @@ export async function readRentalPayRates(db) {
       rate.history.push(change); rate.compensation = change.compensation; rate.effectiveAt = change.effectiveAt;
     }
   }
-  return { rates: [...rates.values()] };
+  return { rates: [...rates.values()], corrections: await readCorrections(db) };
 }
 
 export async function rentalPayRatesRoute({ request, db, user, body, fail }) {
