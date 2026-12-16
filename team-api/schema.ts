@@ -20,6 +20,13 @@ export const rentalWorkRequests = sqliteTable("rental_work_requests", {
 }, table => [primaryKey({ columns: [table.appointmentId, table.employeeId] }),
   check("rental_work_request_status", sql`${table.status} IN ('pending','declined','closed')`)]);
 
+export const appointmentRateCorrections = sqliteTable("appointment_rate_corrections", {
+  employeeId: text("employee_id").notNull(),
+  rentalId: text("rental_id").notNull(),
+  compensation: text("compensation").notNull(),
+  createdAt: text("created_at").notNull(),
+}, table => [primaryKey({ columns: [table.employeeId, table.rentalId] })]);
+
 export const ownerDashboardLayout = sqliteTable("owner_dashboard_layout", {
   id: integer("id").primaryKey(), revision: integer("revision").notNull().default(0),
   orderJson: text("order_json").notNull(), updatedAt: integer("updated_at").notNull(),
@@ -177,6 +184,7 @@ export const payrollRentalEarnings = sqliteTable("payroll_rental_earnings", {
   generation: text("generation").notNull(), employeeId: text("employee_id").notNull(), rentalId: text("rental_id").notNull(),
   amountCents: integer("amount_cents").notNull(), paidCents: integer("paid_cents").notNull(), earnedAt: text("earned_at").notNull(),
   eligible: integer("eligible").notNull(), asOf: text("as_of").notNull(),
+  payRateMissing: integer("pay_rate_missing").notNull().default(0),
 }, table => [primaryKey({ columns: [table.generation, table.employeeId, table.rentalId] })]);
 export const payrollAdvances = sqliteTable("payroll_advances", {
   id: text("id").primaryKey(), employeeId: text("employee_id").notNull(), amountCents: integer("amount_cents").notNull(),
