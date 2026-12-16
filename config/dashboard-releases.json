@@ -1,6 +1,22 @@
 {
-  "currentVersion": "2.59.0",
+  "currentVersion": "2.59.1",
   "releases": [
+    {
+      "id": "2026-12-16-multiweek-availability",
+      "version": "2.59.1",
+      "date": "2026-12-16",
+      "category": "Scheduling",
+      "title": "Multiweek availability blocks",
+      "changes": [
+        "You can block a continuous absence longer than a week, including across New Year’s, with one start and end time."
+      ],
+      "employee": {
+        "title": "Block time for longer trips",
+        "changes": [
+          "You can block a continuous absence longer than a week, including across New Year’s, with one start and end time."
+        ]
+      }
+    },
     {
       "id": "2026-12-10-photoshoot-intake-timer",
       "version": "2.59.0",

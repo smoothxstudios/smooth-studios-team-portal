@@ -56,11 +56,11 @@ function person(value, employeesOnly = false) {
 }
 function owner(user) { if (user !== "owner") fail(403, "Only Smooth can change assignments."); }
 function syncOnly(user) { if (user !== "sync") fail(403, "This endpoint is reserved for the calendar sync."); }
-function futurePeriod(start, end) {
+function futurePeriod(start, end, maxDays = 7) {
   if (!Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) ||
       Date.parse(start) <= Date.now() || Date.parse(end) <= Date.parse(start) ||
-      Date.parse(end) - Date.parse(start) > 7 * 86400_000 || Date.parse(start) > Date.now() + 366 * 86400_000) {
-    fail(400, "Choose a future time within the next year, with an end after the start (up to 7 days).");
+      Date.parse(end) - Date.parse(start) > maxDays * 86400_000 || Date.parse(start) > Date.now() + 366 * 86400_000) {
+    fail(400, `Choose a future time within the next year, with an end after the start (up to ${maxDays} days).`);
   }
 }
 async function body(request) {
@@ -508,7 +508,7 @@ async function route(request, env, ctx) {
         localInstant(addLocalDays(startLocal, d)); lastEnd = localInstant(addLocalDays(endLocal, d));
       }
       if (Date.parse(lastEnd) <= Date.now()) fail(400, "This weekly series has ended. Choose an end date with an upcoming class meeting.");
-    } else futurePeriod(start, end);
+    } else futurePeriod(start, end, 366);
     if (s.blocks.filter(b => b.userId === userId).length >= 200) fail(400, "Remove an old block before adding more (200 per person).");
     const item = { id: crypto.randomUUID(), userId, startLocal, endLocal, repeatUntil,
       reason: text(input.reason, 120), createdAt: new Date().toISOString() };
