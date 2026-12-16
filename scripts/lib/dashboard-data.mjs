@@ -362,7 +362,7 @@ export function normalizeCalendarEvent(event, config, ledger, paymentOverrides =
   const employeePayouts = Object.fromEntries(
     config.employees.filter(employee => booking.assignedEmployeeIds.includes(employee.id) && employee.id !== booking.teamRenterId).map(employee => [
       employee.id,
-      calculateEmployeePayout({ employee, config, ledger, start: booking.start, end: booking.end,
+      calculateEmployeePayout({ employee, config, ledger, rentalId: booking.id, start: booking.start, end: booking.end,
         priceCents: booking.priceCents, categoryId: booking.categoryId, fullyPaid }),
     ]),
   );
@@ -405,7 +405,7 @@ export function buildDashboardPayloads({ calendarEvents, config, ledger, overrid
       const id = assignment.employeeId;
       rental.assignedEmployeeIds.push(id);
       rental.employeePayouts[id] = calculateEmployeePayout({ employee: config.employees.find(employee => employee.id === id), config, ledger,
-        start: rental.start, end: rental.end, priceCents: rental.priceCents, categoryId: rental.categoryId, fullyPaid: rental.fullyPaid });
+        rentalId: rental.id, start: rental.start, end: rental.end, priceCents: rental.priceCents, categoryId: rental.categoryId, fullyPaid: rental.fullyPaid });
     }
   }
   for (const rental of rentals) Object.assign(rental, withAppointmentLifecycle(rental));
