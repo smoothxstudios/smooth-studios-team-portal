@@ -1,6 +1,24 @@
 {
-  "currentVersion": "2.62.0",
+  "currentVersion": "2.62.1",
   "releases": [
+    {
+      "id": "2026-12-17-photoshoot-details",
+      "version": "2.62.1",
+      "date": "2026-12-17",
+      "category": "Scheduling",
+      "title": "Photoshoot timer removed and pay cards spaced apart",
+      "changes": [
+        "Photoshoot appointments still show scheduled start and end times and the client’s intake answers.",
+        "Rental deductions and Other work & payments now have the same spacing as the surrounding cards in Earnings and Payouts."
+      ],
+      "employee": {
+        "title": "Photoshoot timer removed and Earnings cards spaced apart",
+        "changes": [
+          "Check the scheduled times at the top of the appointment and the client’s answers under Booking details.",
+          "Rental deductions and Other work & payments now have a gap between them, even when expanded."
+        ]
+      }
+    },
     {
       "id": "2026-12-17-contractor-run",
       "version": "2.62.0",

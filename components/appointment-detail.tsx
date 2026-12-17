@@ -7,7 +7,6 @@ import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useState, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PhotoshootTimer } from "@/components/photoshoot-timer";
 import { RentalDescription } from "@/components/rental-description";
 import { PersonLabel } from "@/components/dashboard/person-label";
 import { ScheduleConfirmation } from "@/components/schedule-confirmation";
@@ -33,10 +32,6 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
   const now = useClock();
   const kind = appointment && bookingType(appointment).id;
   const isRental = kind === "rental";
-  const durationMs = Date.parse(item.end) - Date.parse(item.start);
-  const canTimeShoot = kind === "photoshoot" && !appointment?.cancelled && durationMs > 0 &&
-    (isOwner || item.confirmedIds?.includes(userId) || appointment?.acceptedEmployeeIds.includes(userId));
-  const timerKey = JSON.stringify(["smooth-photoshoot-timer", userId, appointment?.id, item.start, item.end]);
   const balance = appointment ? appointmentBalance(appointment) : null;
   const live = item.assignments.filter(offer => ["pending", "accepted"].includes(offer.status));
   const canRemove = isOwner && canRemoveRentalStaff(appointment);
@@ -47,7 +42,6 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
     {appointment && (isOwner || item.confirmedIds?.includes(userId) || appointment.acceptedEmployeeIds.includes(userId)) &&
       canUploadContent(appointment, now, true) && <VaultUploadLink appointmentId={appointment.id} start={appointment.start} />}
     <div className="schedule-dialog-feedback">{feedback}</div>
-    {canTimeShoot && <PhotoshootTimer key={timerKey} storageKey={timerKey} durationMs={durationMs} />}
     {appointment && balance && <section><h3>{isRental ? "Rental details" : "Booking details"}</h3><RentalDescription details={appointment.rentalDetails} showHeading={false} emptyMessage={kind === "photoshoot" ? "No intake questions were found in the synced booking." : isRental ? undefined : "No additional details were included in the booking."} />
       <dl className="appointment-balance">
         <div>

@@ -81,7 +81,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .rental-deductions > summary > svg { transition: none; } }
 
-.payment-history { grid-column: 1 / -1; min-width: 0; }
+.payment-history { grid-column: 1 / -1; min-width: 0; margin-top: 15px; }
 .payment-history .creative-filters { margin-bottom: 10px; }
 .pay-history-row { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); text-align: left; }
 .pay-history-row > span { display: grid; min-width: 0; gap: 2px; }
