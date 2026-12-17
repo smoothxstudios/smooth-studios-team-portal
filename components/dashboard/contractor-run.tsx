@@ -71,10 +71,11 @@ export function ContractorRun({ token, home, open, payroll, employees=[], review
   const [error,setError]=useState("");
   const seq=useRef(0);
   useEffect(()=>{
-    let live=true;
+    let live=true, generation=0;
     async function load(){
-      try {const s=await teamRequest<Settings>(token,"/payroll-reminders");if(live){setSettings(s);setFailed(false);}}
-      catch {if(live)setFailed(true);}
+      const request=++generation;
+      try {const s=await teamRequest<Settings>(token,"/payroll-reminders");if(live&&request===generation){setSettings(s);setFailed(false);}}
+      catch {if(live&&request===generation)setFailed(true);}
     }
     void load();
     const timer=setInterval(()=>setTick(Date.now()),30000);
@@ -125,9 +126,10 @@ export function ContractorRun({ token, home, open, payroll, employees=[], review
       <div className="run-dates"><div><small>Team pay period</small><b>{periodLabel(next.nominal)}</b><span>Monday through Sunday</span></div><div><small>{next.status}</small><b>{payrollDateLabel(next.submit)}</b><span>Submit by 7 PM ET</span></div>
       <div><small>Expected payday</small><b>{payrollDateLabel(next.payday)}</b><span>{next.nominal!==next.payday?"Adjusted for a bank holiday":"Every two weeks"}</span></div></div>
       :<p>Reminders are off. Choose a payday and your Gusto processing speed in Payouts → Payroll reminders.</p>}
+    {next?.early&&<p role="status">The bank holiday moves submission before this period ends. Check Gusto for an alternate deposit date or review remaining work separately after Sunday.</p>}
     {!home&&<>
       {next&&!failed&&<details><summary>Next three paydays</summary>
-        {runs.map(r=><p key={r.nominal}><b>{periodLabel(r.nominal)}</b><br/>Submit {payrollDateLabel(r.submit)} → Pay {payrollDateLabel(r.payday)}</p>)}
+        {runs.map(r=><p key={r.nominal}><b>{periodLabel(r.nominal)}</b><br/>Submit {payrollDateLabel(r.submit)} → Pay {payrollDateLabel(r.payday)}{r.early&&" · Before the period closes, check Gusto"}</p>)}
         <p>Planning estimates based on your settings. Confirm the actual deadline and deposit date in Gusto.</p></details>}
       {period&&<div className="run-row"><span>{period.end>today?"Period still open. Review earnings to date.":"Use the same cutoff for every contractor."}</span>
         <Button variant="outline" disabled={busy||period.end>today||date===period.end} onClick={()=>setThrough(period.end)}>Use period end</Button></div>}

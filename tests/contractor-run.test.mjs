@@ -31,3 +31,10 @@ test("Monday periods stay contiguous over bank holidays, DST and New Year",()=>{
     assert.ok(first.submit>teamPeriod(first.nominal).end);
   }
 });
+
+test("a double holiday flags the early deadline without shifting the work period",()=>{
+  const [run]=payTimeline({enabled:true,anchor:"2029-01-01",lead:4},"2028-12-20T10:00");
+  assert.equal(run.submit,"2028-12-22");
+  assert.equal(run.early,true);
+  assert.equal(teamPeriod(run.nominal).end,"2028-12-24");
+});
