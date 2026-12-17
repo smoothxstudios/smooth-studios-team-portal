@@ -1,7 +1,7 @@
 "use client";
 import { VaultUploadLink } from "@/components/vault-upload-link";
-import { canUploadContent } from "@/lib/vault-upload.mjs";
 import { useClock } from "@/lib/use-clock";
+import { canUploadContent } from "@/lib/vault-upload.mjs";
 
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useState, type ReactNode } from "react";
@@ -27,9 +27,9 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
   onAssign: (id: string) => void; onRemovePerson: (appointment: TeamAppointment, id: string) => Promise<boolean>;
   onPayment?: (id: string) => void; feedback: ReactNode;
 }) {
+  const now = useClock();
   const [removing, setRemoving] = useState<string | null>(null);
   const appointment = item.appointment;
-  const now = useClock();
   const kind = appointment && bookingType(appointment).id;
   const isRental = kind === "rental";
   const balance = appointment ? appointmentBalance(appointment) : null;
@@ -39,8 +39,7 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
   const previous = item.assignments.filter(offer => !["pending", "accepted"].includes(offer.status));
   return <div className="appointment-detail">
     <header>{appointment && <BookingTypeBadge booking={appointment} />}<h2>{item.customer || item.title}</h2>{item.customer && <p>{item.title}</p>}<p>{formatDate(item.start)} · {formatTime(item.start)}–{formatTime(item.end)}{formatDate(item.start) !== formatDate(item.end) ? ` · ends ${formatDate(item.end)}` : ""}</p></header>
-    {appointment && (isOwner || item.confirmedIds?.includes(userId) || appointment.acceptedEmployeeIds.includes(userId)) &&
-      canUploadContent(appointment, now, true) && <VaultUploadLink appointmentId={appointment.id} start={appointment.start} />}
+    {appointment && canUploadContent(appointment, now, true) && <VaultUploadLink appointmentId={appointment.id} start={appointment.start} />}
     <div className="schedule-dialog-feedback">{feedback}</div>
     {appointment && balance && <section><h3>{isRental ? "Rental details" : "Booking details"}</h3><RentalDescription details={appointment.rentalDetails} showHeading={false} emptyMessage={kind === "photoshoot" ? "No intake questions were found in the synced booking." : isRental ? undefined : "No additional details were included in the booking."} />
       <dl className="appointment-balance">

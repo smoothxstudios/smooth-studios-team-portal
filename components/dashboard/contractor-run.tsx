@@ -10,7 +10,7 @@ import { payTimeline, readGusto, worksheet } from "@/lib/contractor-run.mjs";
 import type { Employee, PayrollState } from "@/lib/dashboard-types";
 import { PayrollReminderSettings } from "@/components/payroll-reminder-settings";
 
-type Settings = { enabled: boolean; lead: number; anchor: string };
+type Settings = { enabled: boolean; lead: number; anchor: string; firstWorkDate?: string | null };
 type Row = { items:{earnedAt:string;outstandingCents:number}[]; earlierCents:number; employeeId:string; name:string; reviewCount:number; grossCents:number; deductionCents:number; cashCents:number; revision:number };
 type Payment = { name?:string; id:string; contractor:string; cents:number; date:string; status:string };
 
@@ -85,10 +85,10 @@ export function ContractorRun({ token, home, open, payroll, employees=[], review
   },[token]);
   const runs=payTimeline(settings,now);
   const next=failed?undefined:runs[0];
-  const period=next?teamPeriod(next.nominal):undefined;
+  const period=next?teamPeriod(next.nominal,settings):undefined;
   const today=now.slice(0,10);
   const [custom,setCustom]=useState<{cycle:string;date:string}>();
-  const cycle=next?.nominal??"";
+  const cycle=next ? next.nominal + "/" + period?.start : "";
   const date=custom&&custom.cycle===cycle?custom.date:period&&period.end<today?period.end:today;
   const setThrough=(value:string)=>setCustom({cycle,date:value});
   const rows=result&&result.date===date && result.cycle===cycle ? result.rows : undefined;
@@ -123,13 +123,13 @@ export function ContractorRun({ token, home, open, payroll, employees=[], review
   return <section className="panel contractor-run">
     <div className="run-row"><h2>Contractor pay</h2>{home?<Button variant="outline" onClick={open}>Open Payouts</Button>:<PayrollReminderSettings token={token}/>}</div>
     {failed?<p role="status">Payroll dates unavailable. Reopen Payroll reminders to check.</p>:!settings?<p>Checking payroll dates…</p>:next?
-      <div className="run-dates"><div><small>Team pay period</small><b>{periodLabel(next.nominal)}</b><span>Monday through Sunday</span></div><div><small>{next.status}</small><b>{payrollDateLabel(next.submit)}</b><span>Submit by 7 PM ET</span></div>
-      <div><small>Expected payday</small><b>{payrollDateLabel(next.payday)}</b><span>{next.nominal!==next.payday?"Adjusted for a bank holiday":"Every two weeks"}</span></div></div>
+      <div className="run-dates"><div><small>Team pay period</small><b>{periodLabel(next.nominal,settings)}</b><span>{settings?.firstWorkDate && next.nominal === settings.anchor ? "First period" : "Two weeks of work"}</span></div><div><small>{next.status === "Upcoming" ? "Submit in Gusto" : next.status}</small><b>{payrollDateLabel(next.submit)}</b><span>{now >= next.submit + "T19:00" ? "Estimated cutoff passed" : "Noon ET reminder · Est. cutoff 7 PM ET"}</span></div>
+      <div><small>Team gets paid</small><b>{payrollDateLabel(next.payday)}</b><span>{next.nominal!==next.payday?"Adjusted for a bank holiday":"Every two weeks"}</span></div></div>
       :<p>Reminders are off. Choose a payday and your Gusto processing speed in Payouts → Payroll reminders.</p>}
     {next?.early&&<p role="status">The bank holiday moves submission before this period ends. Check Gusto for an alternate deposit date or review remaining work separately after Sunday.</p>}
     {!home&&<>
       {next&&!failed&&<details><summary>Next three paydays</summary>
-        {runs.map(r=><p key={r.nominal}><b>{periodLabel(r.nominal)}</b><br/>Submit {payrollDateLabel(r.submit)} → Pay {payrollDateLabel(r.payday)}{r.early&&" · Before the period closes, check Gusto"}</p>)}
+        {runs.map(r=><p key={r.nominal}><b>{periodLabel(r.nominal,settings)}</b><br/>Submit {payrollDateLabel(r.submit)} → Pay {payrollDateLabel(r.payday)}{r.early&&" · Before the period closes, check Gusto"}</p>)}
         <p>Planning estimates based on your settings. Confirm the actual deadline and deposit date in Gusto.</p></details>}
       {period&&<div className="run-row"><span>{period.end>today?"Period still open. Review earnings to date.":"Use the same cutoff for every contractor."}</span>
         <Button variant="outline" disabled={busy||period.end>today||date===period.end} onClick={()=>setThrough(period.end)}>Use period end</Button></div>}

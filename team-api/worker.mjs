@@ -1,3 +1,4 @@
+import { contentAppointments } from "./content-appointments.mjs";
 import { payrollReminderRoute, queuePayrollReminder } from "./payroll-reminders.mjs";
 import { canRemoveRentalStaff, rentalStaffRemovals } from "../lib/rental-staff.mjs";
 import { readTeamRoster, teamRosterRoute } from "./team-roster.mjs";
@@ -151,7 +152,7 @@ async function route(request, env, ctx) {
   }
   if (request.method === "GET" && url.pathname === "/health") {
     const ready = Boolean(env.TEAM_TOKEN_HASHES && db && await db.prepare("SELECT id FROM team_state WHERE id = 1").first());
-    return { version: 1, ready, studioCalendarVersion: 1, teamRosterVersion: 1, studioTasksVersion: 1, pushReady: Boolean(env.VAPID_JWK), identityVersion: 1, availabilityVersion: 1, engagementVersion: 5, notificationVersion: 4, creativeWorkVersion: 4, studioReferenceVersion: 1, payrollVersion: 1, paymentReceiptsVersion: 1, paymentNotificationsVersion: 1, studioQuizVersion: 2, rentalPayRatesVersion: 1, appointmentRateCorrectionsVersion: 1, alertsVersion: 3, calendarInvitationsVersion: 1, calendarDeliveryVersion: 1, calendarConnectionVersion: 2, appleCalendarVersion: 1, manualNoticesVersion: 1, reminderTemplatesVersion: 1, dashboardLayoutVersion: 1, eventPlannerVersion: 2, rentalStaffVersion: 1, rentalTimeVersion: 1, incrementalSyncVersion: 1, payrollReviewVersion: 1, manualPayVersion: 2, backgroundSyncVersion: 2, tempCheckVersion: 1, pushReceiptVersion: 2, rentalBalanceReminderVersion: 1, payrollReminderVersion: 1, backgroundSyncReady: Boolean(env.DASHBOARD_SYNC_TOKEN) };
+    return { version: 1, ready, contentAppointmentsVersion: 1, studioCalendarVersion: 1, teamRosterVersion: 1, studioTasksVersion: 1, pushReady: Boolean(env.VAPID_JWK), identityVersion: 1, availabilityVersion: 1, engagementVersion: 5, notificationVersion: 4, creativeWorkVersion: 4, studioReferenceVersion: 1, payrollVersion: 1, paymentReceiptsVersion: 1, paymentNotificationsVersion: 1, studioQuizVersion: 2, rentalPayRatesVersion: 1, appointmentRateCorrectionsVersion: 1, alertsVersion: 3, calendarInvitationsVersion: 1, calendarDeliveryVersion: 1, calendarConnectionVersion: 2, appleCalendarVersion: 1, manualNoticesVersion: 1, reminderTemplatesVersion: 1, dashboardLayoutVersion: 1, eventPlannerVersion: 2, rentalStaffVersion: 1, rentalTimeVersion: 1, incrementalSyncVersion: 1, payrollReviewVersion: 1, manualPayVersion: 2, backgroundSyncVersion: 2, tempCheckVersion: 1, pushReceiptVersion: 2, rentalBalanceReminderVersion: 1, payrollReminderVersion: 1, backgroundSyncReady: Boolean(env.DASHBOARD_SYNC_TOKEN) };
   }
   const user = await authenticate(request, env);
   if (url.pathname.startsWith("/sync/")) syncOnly(user);
@@ -244,6 +245,15 @@ async function route(request, env, ctx) {
       .bind(input.status, new Date().toISOString(), url.pathname.slice("/guidelines/questions/".length)).run();
     if (!result.meta.changes) fail(404, "Question not found.");
     return { saved: true };
+  }
+
+  if (request.method === "GET" && url.pathname === "/content-appointments") {
+    const day = url.searchParams.get("day");
+    localInstant(day + "T00:00");
+    if (user !== "owner" && await db.prepare("SELECT 1 FROM team_roster WHERE user_id = ? AND active = 0").bind(user).first()) {
+      fail(403, "Only active team members can browse bookings for uploads.");
+    }
+    return { appointments: contentAppointments(await snapshot(db), day) };
   }
 
   if (request.method === "GET" && url.pathname === "/schedule") {

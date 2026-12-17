@@ -4,7 +4,8 @@ import { BriefcaseBusiness, Building2, CalendarDays, Camera, ChevronLeft, Chevro
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { attachCalendarDaySwipe } from "@/lib/calendar-day-swipe.mjs";
-import { studioCalendarDay } from "@/lib/studio-calendar.mjs";
+import { VaultUploadLink } from "@/components/vault-upload-link";
+import { requestDays, studioCalendarDay } from "@/lib/studio-calendar.mjs";
 import type { RentalWorkRequest, StudioCalendarData, StudioCalendarEntry, TeamSchedule } from "@/lib/team-api";
 import { addLocalDays, studioLocal } from "@/lib/team-schedule.mjs";
 import { useClock } from "@/lib/use-clock";
@@ -15,6 +16,10 @@ const kindNames = { rental: "Studio rental", photoshoot: "Photoshoot", other: "B
 const requestLabels = { pending: "Awaiting approval", declined: "Request declined", closed: "Request closed", offered: "Offer sent to you", assigned: "Confirmed" };
 const eventIcons = { rental: Building2, photoshoot: Camera, other: CalendarDays, busy: CalendarDays, shift: BriefcaseBusiness };
 
+const dayLabel = (value: string) => new Date(value + "T12:00:00Z").toLocaleDateString("en-US", {
+  timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric",
+});
+
 export function StudioCalendar({ calendar, busy, mutate }: {
   calendar: StudioCalendarData; busy: boolean; mutate: ScheduleMutation;
 }) {
@@ -22,11 +27,11 @@ export function StudioCalendar({ calendar, busy, mutate }: {
   const today = studioLocal(now).slice(0, 10);
   const [selectedDay, setDay] = useState(today);
   const day = selectedDay < today ? today : selectedDay;
-  const [selected, setSelected] = useState<StudioCalendarEntry | null>(null);
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const viewport = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
   const fresh = calendar.complete && now - Date.parse(calendar.syncedAt ?? "") <= 2 * 3600_000;
   const navigate = (value: string) => {
-    if (!busy && value >= today && value <= calendar.lastDay) { setDay(value); setSelected(null); }
+    if (!busy && value >= today && value <= calendar.lastDay) { setDay(value); setOnlyOpen(false); }
   };
   const offset = (days: number) => addLocalDays(day + "T00:00", days).slice(0, 10);
   useEffect(() => {
@@ -38,37 +43,60 @@ export function StudioCalendar({ calendar, busy, mutate }: {
       onRelease: (direction: number) => {
         content.style.transform = "";
         const next = addLocalDays(day + "T00:00", direction).slice(0, 10);
-        if (direction && next >= today && next <= calendar.lastDay) { setDay(next); setSelected(null); }
+        if (direction && next >= today && next <= calendar.lastDay) { setDay(next); setOnlyOpen(false); }
       },
     });
   }, [busy, calendar.lastDay, day, today]);
   const { bookings, rooms } = studioCalendarDay(calendar.bookings, day);
+  const days = fresh ? requestDays(calendar.bookings, now) : [];
+  const available = (item: StudioCalendarEntry) => Boolean(item.id && item.request === "open" && fresh && Date.parse(item.start) > now);
+  const openings = bookings.filter(available);
+  const showOpen = onlyOpen && openings.length > 0;
   return <article className="schedule-panel studio-calendar">
-    <header className="studio-calendar-heading"><h3>Studio calendar</h3><button type="button" disabled={busy || day === today} onClick={() => navigate(today)}>Today</button></header>
+    <header className="studio-calendar-heading"><h3>Request Work</h3><button type="button" disabled={busy || day === today} onClick={() => navigate(today)}>Today</button></header>
     <div className="studio-calendar-nav">
       <Button variant="outline" size="icon" aria-label="Previous day" disabled={busy || day <= today} onClick={() => navigate(offset(-1))}><ChevronLeft /></Button>
-      <input aria-label="Studio calendar date" type="date" value={day} min={today} max={calendar.lastDay} disabled={busy} onChange={event => navigate(event.target.value)} />
+      <label className="work-date"><CalendarDays size={16} aria-hidden="true" /><span aria-hidden="true">{dayLabel(day)}</span>
+        <input aria-label="Choose work date" type="date" value={day} min={today} max={calendar.lastDay} disabled={busy} onChange={event => navigate(event.target.value)} />
+      </label>
       <Button variant="outline" size="icon" aria-label="Next day" disabled={busy || day >= calendar.lastDay} onClick={() => navigate(offset(1))}><ChevronRight /></Button>
     </div>
+    {days.length > 0 && <label className="open-rental-days">
+      <span>Days with available rentals</span>
+      <select aria-label="Days with available rentals" value="" disabled={busy} onChange={event => {
+        if (event.target.value) { navigate(event.target.value); setOnlyOpen(true); }
+      }}>
+        <option value="" disabled>Choose a day ({days.length})</option>
+        {days.map(({ day: value, count }) => <option key={value} value={value}>{dayLabel(value)} · {count} open</option>)}
+      </select>
+    </label>}
     <div className="studio-calendar-viewport" ref={viewport} data-sidebar-swipe="ignore"><div ref={list}>
-      <h4>Bookings</h4>
+      <div className="work-bookings-heading">
+        <h4>{showOpen ? "Available rentals" : "Bookings"}</h4>
+        {openings.length > 0 && <button type="button" onClick={() => setOnlyOpen(!showOpen)}>
+          {showOpen ? "Show all" : "Available (" + openings.length + ")"}
+        </button>}
+      </div>
+      {fresh && <p className="schedule-small">{openings.length ? "Request a rental you can cover in full. Smooth approves each request." : "No open rentals on this day."}</p>}
       {!bookings.length && <p className="schedule-small">{fresh ? "No bookings scheduled." : "No bookings in the last update."}</p>}
-      {bookings.map((item: StudioCalendarEntry, index: number) => {
+      {(showOpen ? openings : bookings).map((item: StudioCalendarEntry, index: number) => {
         const Icon = eventIcons[item.kind];
-        const requestable = Boolean(item.id && item.request === "open" && fresh && Date.parse(item.start) > now);
-        const expanded = requestable && selected !== null && selected.id === item.id && selected.start === item.start && selected.end === item.end;
         const startsEarlier = studioLocal(Date.parse(item.start)).slice(0, 10) < day;
         const endsLater = studioLocal(Date.parse(item.end)).slice(0, 10) > day;
         const times = startsEarlier && endsLater ? "All day" : startsEarlier ? "Until " + time(item.end)
           : time(item.start) + "–" + time(item.end) + (endsLater ? " next day" : "");
         const content = <><Icon size={18} aria-hidden="true" className={"studio-calendar-icon booking-type-" + item.kind} /><span><strong>{kindNames[item.kind]}</strong><small>{roomNames[item.room]} · {times}</small></span></>;
         return <div className="studio-calendar-entry" key={item.id ?? [item.start,item.end,index].join("-")}>
-          {requestable ? <button type="button" className="studio-calendar-row" aria-expanded={expanded} disabled={busy} onClick={() => setSelected(expanded ? null : item)}>
-            {content}<span className="studio-request-label">Unassigned <ChevronRight size={15} /></span>
-          </button> : <div className="studio-calendar-row">{content}{item.request && item.request !== "open" && <small className="studio-request-label">{requestLabels[item.request]}</small>}</div>}
-          {expanded && <div className="studio-calendar-confirm"><Button disabled={busy} onClick={async () => {
-            if (await mutate("/rental-work-requests", { appointmentId: item.id, start: item.start, end: item.end })) setSelected(null);
-          }}>{busy ? "Sending…" : "Request to work this rental"}</Button></div>}
+          <div className="studio-calendar-row">
+            {content}
+            <div className="work-actions">
+              {available(item) ? <Button disabled={busy} aria-label={`Request rental in ${roomNames[item.room]} at ${time(item.start)}`}
+                onClick={() => void mutate("/rental-work-requests", { appointmentId: item.id, start: item.start, end: item.end })}>Request</Button>
+                : item.request && item.request !== "open" && <small className="studio-request-label">{requestLabels[item.request]}</small>}
+              {item.id && Date.parse(item.start) <= now && item.kind !== "shift" && item.kind !== "busy" &&
+                <VaultUploadLink compact appointmentId={item.id} start={item.start} label={`${roomNames[item.room]} at ${time(item.start)}`} />}
+            </div>
+          </div>
         </div>;
       })}
       <h4>Open time</h4>

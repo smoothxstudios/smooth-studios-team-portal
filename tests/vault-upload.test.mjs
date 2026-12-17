@@ -4,11 +4,13 @@ import { canUploadContent, vaultUploadUrl } from "../lib/vault-upload.mjs";
 import { searchHelp } from "../lib/dashboard-help.mjs";
 
 const booking = { id: "booking-test", start: "2026-12-17T21:00:00Z", end: "2026-12-17T22:00:00Z" };
-test("vault prompts follow actual booking times and allow late uploads only in details", () => {
+test("vault prompts follow actual booking times and only allow appointment uploads from the start onward", () => {
   const start = Date.parse(booking.start), end = Date.parse(booking.end);
   assert.equal(canUploadContent(undefined, start), false);
   assert.equal(canUploadContent(booking, start - 1, true), false);
   assert.equal(canUploadContent(booking, start), true);
+  assert.equal(canUploadContent(booking, start, true), true);
+  assert.equal(canUploadContent(booking, end + 86400000, true), true);
   assert.equal(canUploadContent(booking, end - 1), true);
   assert.equal(canUploadContent(booking, end), false);
   assert.equal(canUploadContent(booking, end, true), true);

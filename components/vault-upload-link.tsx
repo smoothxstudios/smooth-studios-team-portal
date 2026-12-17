@@ -5,8 +5,8 @@ import { CloudUpload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vaultUploadUrl } from "@/lib/vault-upload.mjs";
 
-export function VaultUploadLink({ appointmentId, start, label }: {
-  appointmentId: string; start: string; label?: string;
+export function VaultUploadLink({ appointmentId, start, label, compact = false }: {
+  appointmentId: string; start: string; label?: string; compact?: boolean;
 }) {
   const [target, setTarget] = useState<{ id: string; start: string; url: string } | null>(null);
   useEffect(() => {
@@ -20,10 +20,11 @@ export function VaultUploadLink({ appointmentId, start, label }: {
   }, [appointmentId, start]);
 
   if (!target || target.id !== appointmentId || target.start !== start) return null;
-  return <Button asChild variant="secondary" className="my-1 min-h-11 w-full">
-    <a href={target.url} target="_blank" rel="noopener noreferrer">
+  const title = target.url.includes("#upload=") ? "Upload Content" : "Open Content Vault";
+  return <Button asChild variant={compact ? "ghost" : "secondary"} className={compact ? "vault-upload-compact" : "my-1 min-h-11 w-full"}>
+    <a aria-label={label ? title + " · " + label : title} title={title} href={target.url} target="_blank" rel="noopener noreferrer">
       <CloudUpload size={18} aria-hidden="true" />
-      <span className="truncate">{target.url.includes("#upload=") ? "Upload Content" : "Open Content Vault"}{label && " · " + label}</span>
+      {!compact && <span className="truncate">{title}{label && " · " + label}</span>}
     </a>
   </Button>;
 }
