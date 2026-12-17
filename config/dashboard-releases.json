@@ -1,6 +1,24 @@
 {
-  "currentVersion": "2.60.0",
+  "currentVersion": "2.61.0",
   "releases": [
+    {
+      "id": "2026-12-17-appointment-vault-upload",
+      "version": "2.61.0",
+      "date": "2026-12-17",
+      "category": "Scheduling",
+      "title": "Upload Content from an appointment",
+      "changes": [
+        "Tap Upload Content on a live booking in Home. The vault opens with the matching appointment, client, date, start time, category and studio when available.",
+        "Staff can upload from their confirmed bookings. Open a past appointment in Schedule to add clips later."
+      ],
+      "employee": {
+        "title": "Upload Content from your booking",
+        "changes": [
+          "During a confirmed booking, tap Upload Content under Happening now to open the Content Vault with the booking selected.",
+          "For a late upload, open the booking in your schedule. Review the details, then choose videos or record a clip."
+        ]
+      }
+    },
     {
       "id": "2026-12-16-appointment-pay-corrections",
       "version": "2.60.0",

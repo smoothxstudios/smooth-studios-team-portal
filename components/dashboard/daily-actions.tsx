@@ -1,4 +1,6 @@
 "use client";
+import { VaultUploadLink } from "@/components/vault-upload-link";
+import { canUploadContent } from "@/lib/vault-upload.mjs";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useId, useState, type ReactNode } from "react";
 import { useClock } from "@/lib/use-clock";
@@ -20,12 +22,15 @@ function HomeAgendaRow({ item, now, showDate = false, onOpen }: {
   const action = !ended && (item.status === "unassigned" ? "Assign crew" : item.pendingIds.length ? "Review responses" : "");
   const crew = item.employeeIds.map(id => TEAM.find(person => person.id === id)?.name ?? id);
   const details = [live ? "In progress" : ended ? "Ended" : "", action, crew.join(", "), item.customer && item.title].filter(Boolean).join(" · ");
-  return <button type="button" className="daily-action-row home-agenda-row" onClick={() => onOpen(item)}>
+  return <><button type="button" className="daily-action-row home-agenda-row" onClick={() => onOpen(item)}>
     <time dateTime={item.start}>{formatTime(item.start)}{showDate && <small>{formatDate(item.start, true)}</small>}</time>
     {item.appointment ? <BookingTypeBadge booking={item.appointment} iconOnly /> : <span className="home-shift-icon"><ClipboardList size={16} aria-hidden="true" /><span className="sr-only">Shift</span></span>}
     <span className="home-agenda-description"><strong>{item.customer || item.title}</strong>{details && <small>{details}</small>}</span>
     <ChevronRight size={16} aria-hidden="true" />
-  </button>;
+  </button>
+    {item.appointment && canUploadContent(item.appointment, now) &&
+      <VaultUploadLink appointmentId={item.appointment.id} start={item.appointment.start} />}
+  </>;
 }
 
 export function OwnerDailyActions({ schedule, loading, onOpen, onSchedule }: { schedule: TeamSchedule | null; loading: boolean; onOpen: (item: WorkEntry) => void; onSchedule: () => void }) {
