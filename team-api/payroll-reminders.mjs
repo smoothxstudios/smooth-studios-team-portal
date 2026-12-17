@@ -1,4 +1,4 @@
-import { payrollDateLabel, suggestedPayday, upcomingPayroll, validPayday } from "../lib/team-payroll-calendar.mjs";
+import { periodLabel, payrollDateLabel, suggestedPayday, upcomingPayroll, validPayday } from "../lib/team-payroll-calendar.mjs";
 import { studioLocal } from "../lib/team-schedule.mjs";
 
 async function settings(db) {
@@ -31,8 +31,8 @@ export async function queuePayrollReminder(env, now = Date.now()) {
   const run = upcomingPayroll(row.anchor, row.lead, today);
   if (!run || run.submit !== today) return 0;
   const payload = {
-    title: "Time to submit team pay",
-    body: "Submit team payments in Gusto by 7 PM Eastern today for payday " + payrollDateLabel(run.payday) + ".",
+    title: "Submit contractor pay in Gusto today",
+    body: "Work " + periodLabel(run.nominal) + ". Submit by 7 PM ET for " + payrollDateLabel(run.payday) + ". Confirm the deposit date in Gusto.",
     target: "payouts", personId: "owner",
   };
   const result = await env.DB.prepare(`INSERT OR IGNORE INTO payroll_reminder_receipts(nominal,payload,due_at)

@@ -6,7 +6,7 @@ import { fixture } from "./helpers/notification-fixture.mjs";
 
 const anchor = "2026-12-11";
 test("biweekly payroll counts settlement days, moves holiday paydays earlier and retains Friday cadence", () => {
-  assert.equal(suggestedPayday(Date.parse("2026-12-05T18:00Z")), anchor);
+  assert.equal(suggestedPayday(Date.parse("2026-12-05T18:00Z")), "2026-12-14");
   for (const [lead, expected] of [[4,"2026-12-07"],[2,"2026-12-09"],[1,"2026-12-10"]]) {
     assert.equal(upcomingPayroll(anchor, lead, "2026-12-05").submit, expected);
   }

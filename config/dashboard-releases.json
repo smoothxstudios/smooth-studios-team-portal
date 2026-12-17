@@ -1,6 +1,23 @@
 {
-  "currentVersion": "2.61.0",
+  "currentVersion": "2.62.0",
   "releases": [
+    {
+      "id": "2026-12-17-contractor-run",
+      "version": "2.62.0",
+      "date": "2026-12-17",
+      "category": "Payments",
+      "title": "Contractor pay review and studio app switcher",
+      "changes": [
+        "See submission dates and paydays on Home. Check outstanding balances through a cutoff, export a worksheet and review Gusto reports locally.",
+        "Switch studio apps from the sidebar."
+      ],
+      "employee": {
+        "title": "Switch studio apps",
+        "changes": [
+          "Open the app name under the sidebar logo to reach Productions and Content Vault."
+        ]
+      }
+    },
     {
       "id": "2026-12-17-appointment-vault-upload",
       "version": "2.61.0",

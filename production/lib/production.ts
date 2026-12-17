@@ -20,7 +20,7 @@ export type CallSheet={date:string;call:string;wrap:string;location:string;addre
 export type ProductionData={stage:string;due:string;timezone:string;modules?:ProductionModule[];tasks:Task[];documents:ProductionDocument[];schedule:ScheduleBlock[];expenses:Expense[];budgetCents:number;callSheet:CallSheet};
 export type ProjectFile={id:string;projectId:string;name:string;category:string;mime:string;size:number;createdAt:number};
 export type SessionUser={id:string;email:string;name:string;username?:string;mustChangePassword?:boolean;admin:boolean};
-export const RENTAL_DASHBOARD_URL="https://smoothxstudios.github.io/smooth-studios-team-portal/";
+export const RENTAL_DASHBOARD_URL="https://dashboard.smoothstudios.co/";
 export function defaultProduction():ProductionData{return {stage:"Pre-production",due:"",timezone:"America/New_York",modules:[],tasks:[],documents:[],schedule:[],expenses:[],budgetCents:0,callSheet:{date:"",call:"",wrap:"",location:"",address:"",parking:"",contactName:"",contactPhone:"",safety:"",notes:""}};}
 // Existing projects retain every section until their owner changes the selection.
 export function productionOf(p:{production?:ProductionData}){const fallback=defaultProduction();return {...fallback,...p.production,modules:p.production?.modules??[...ALL_MODULES],callSheet:{...fallback.callSheet,...p.production?.callSheet}};}

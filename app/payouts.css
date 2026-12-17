@@ -94,3 +94,19 @@
 .payroll-reminder-fields > .payroll-reminder-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .payroll-reminder-preview { padding: 12px; background: var(--muted); border-radius: 12px; }
 .payroll-reminder-fields p, .payroll-reminder-preview span { font-size: 14px; }
+
+.contractor-run {display:grid; gap:14px; padding:clamp(14px,2vw,24px); margin-bottom:16px; min-width:0; font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums}
+.contractor-run h2 {font-size:18px;font-weight:700;letter-spacing:-.025em}
+.contractor-run small,.contractor-run p,.run-dates span {display:block;color:var(--muted-foreground);font-size:13px;overflow-wrap:anywhere}
+.contractor-run summary,.contractor-run a {font-weight:600;cursor:pointer}
+.contractor-run a {text-decoration:underline;text-underline-offset:3px}
+.contractor-run details>*+* {margin-top:10px}
+.contractor-run code {display:block;overflow-wrap:anywhere;padding:10px;background:var(--muted);border-radius:9px;font-size:12px}
+.contractor-run input {display:block;max-width:100%;min-height:42px;border:1px solid var(--border);padding:8px;border-radius:9px;font-size:16px}
+.contractor-run>*,.contractor-run .run-row>* {min-width:0}
+.run-row {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.run-row+.run-row {padding-top:12px;border-top:1px solid var(--border)}
+.run-dates {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:12px}
+.run-dates>div {background:var(--muted);padding:14px;border-radius:12px}
+.run-dates b {display:block;font-size:16px;margin:3px 0}
+@media(max-width:520px){.run-dates{grid-template-columns:1fr}.run-dates>div{padding:10px 12px}.run-dates b{font-size:15px}.contractor-run input{width:100%}}

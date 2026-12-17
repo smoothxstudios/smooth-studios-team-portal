@@ -1,5 +1,6 @@
 "use client";
 
+import { StudioSwitcher } from "@/components/studio-switcher";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Camera, Clapperboard, Eye, Plus, LayoutGrid, List, SlidersHorizontal, ArrowUp, ArrowDown, ImagePlus, Image as ImageIcon, Copy, Trash2, MoreHorizontal, Pencil, Check, Clock3, Film, MapPin, X, Upload, ChevronRight, ChevronDown, Loader2, Search, FolderOpen, CheckCheck, CalendarDays, Expand, LayoutDashboard, Users, FileText, Wallet, Link2, Settings, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -248,8 +249,11 @@ function ShotWorkspace(){
 
   return <>
     <Sidebar className="studio-sidebar">
-      <SidebarHeader className="brand"><div className="brand-mark"><Clapperboard size={21}/></div><div><strong className="dashboard-brand-title">Production Dashboard</strong><small>SMOOTH STUDIOS</small></div></SidebarHeader>
+      <SidebarHeader className="brand" style={{justifyContent:"center",paddingBlock:14}}>
+        <img src="/smooth-studios-logo.png" alt="Smooth Studios" style={{width:104,height:64,objectFit:"contain"}}/>
+      </SidebarHeader>
       <SidebarContent>
+        <StudioSwitcher current="production" />
         <SidebarGroup><SidebarGroupLabel>WORKSPACE</SidebarGroupLabel><SidebarMenu><SidebarMenuItem><SidebarMenuButton isActive={section==="projects"} className="main-nav" onClick={()=>navigate("projects")} disabled={saving}><LayoutDashboard/><span>{user?.admin?"All productions":"Your productions"}</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarGroup>
         {project&&section!=="projects"&&section!=="settings"&&<SidebarGroup><SidebarGroupLabel>THIS PRODUCTION</SidebarGroupLabel><SidebarMenu>{projectSections.filter(([key])=>hasModule(project,key)).map(([key,Icon])=><SidebarMenuItem key={key}><SidebarMenuButton isActive={section===key} disabled={saving||loading} onClick={()=>navigate(key)}><Icon/><span>{SECTION_LABELS[key]}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroup>}
         <SidebarGroup><div className="sidebar-label-row"><SidebarGroupLabel>PROJECTS</SidebarGroupLabel>{user&&<Button variant="ghost" size="icon" aria-label="New production" disabled={saving||loading} onClick={()=>setProjectDialog("new")}><Plus size={16}/></Button>}</div><SidebarMenu>{listed.map(p=><SidebarMenuItem key={p.id}><SidebarMenuButton isActive={p.id===project?.id&&section!=="projects"&&section!=="settings"} className="project-nav" disabled={saving||loading} onClick={()=>openProduction(p.id)}><FolderOpen/><span>{p.title}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroup>
