@@ -102,7 +102,7 @@ export type Rental = {
 
 export type AdvanceBalance = { employeeId: string; totalCents: number; appliedCents: number; remainingCents: number };
 export type PayrollAccount = { employeeId:string; grossOwedCents:number; rentalBalanceCents:number; netCents:number; payableCents:number; carryForwardCents:number; reviewCount:number };
-export type PaymentReceipt = { id:string; employeeId:string; through:string; recordedAt:string; method:string; note:string; grossCents:number; deductionCents:number; cashCents:number; remainingPayableCents:number; carryForwardCents:number };
+export type PaymentReceipt = { depositDate?:string; depositConfirmedAt?:string; id:string; employeeId:string; through:string; recordedAt:string; method:string; note:string; grossCents:number; deductionCents:number; cashCents:number; remainingPayableCents:number; carryForwardCents:number };
 export type PayrollState = {
   accountRevision?: number;
   rentalPolicies?: { employeeId: string; startDate: string }[];
@@ -111,6 +111,7 @@ export type PayrollState = {
   rentalCharges?: {employeeId:string;rentalId:string;title:string;startAt?:string;earnedAt:string;priceCents:number;paidOnlineCents:number;amountCents:number;appliedCents:number;outstandingCents:number;needsReview:boolean}[];
   rentalPayments?: {employeeId:string;rentalId:string;recordedPaidAmountCents:number;rentalDeductionCents:number}[];
   paymentReceipts?: PaymentReceipt[];
+  suggestedPaymentThrough?: string;
   version: 1; syncedAt: string | null; balances: AdvanceBalance[];
   allocations: { employeeId: string; kind: "rental" | "creative"; sourceId: string; amountCents: number; cashFloorCents: number }[];
   reviewCount: number;

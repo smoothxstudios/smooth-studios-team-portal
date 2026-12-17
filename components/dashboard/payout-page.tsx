@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { ChartTooltip } from "@/components/dashboard/shared";
 import { Button } from "@/components/ui/button";
+import { payrollDateLabel } from "@/lib/team-payroll-calendar.mjs";
 import { dollars,formatDate } from "@/lib/dashboard-presentation";
 import type { Employee,PayrollState,Rental } from "@/lib/dashboard-types";
 import { ChevronDown } from "lucide-react";
@@ -112,7 +113,7 @@ export function PayoutPage({
         </div> : <p className="employee-chart-empty">Your earnings chart will appear after an appointment is earned or creative work is approved.</p>}
       </article>
       <article className="panel payment-account-history"><div className="panel-heading"><h2>Payment history</h2></div>
-        {payroll?.paymentReceipts?.length ? payroll.paymentReceipts.map(receipt=><details className="payment-line-items" key={receipt.id}><summary>{isOwner?`${employees.find(p=>p.id===receipt.employeeId)?.name??receipt.employeeId} · `:""}{dollars(receipt.cashCents,true)} · {formatDate(receipt.recordedAt)}</summary><p>Work through {receipt.through} · {receipt.method||"Method not specified"}</p><p>{dollars(receipt.grossCents,true)} earnings settled · {dollars(receipt.deductionCents,true)} rental deductions</p>{receipt.note&&<p>{receipt.note}</p>}<small>Receipt {receipt.id.slice(0,8)}</small></details>) : <p>Payments recorded here will appear with a receipt and the work dates covered. Earlier payments remain included in the totals.</p>}
+        {payroll?.paymentReceipts?.length ? payroll.paymentReceipts.map(receipt=><details className="payment-line-items" key={receipt.id}><summary>{isOwner?`${employees.find(p=>p.id===receipt.employeeId)?.name??receipt.employeeId} · `:""}{dollars(receipt.cashCents,true)} · {formatDate(receipt.recordedAt)}{receipt.depositDate && !receipt.depositConfirmedAt ? " · Pending deposit" : ""}</summary>{receipt.depositDate && <p>{receipt.depositConfirmedAt ? "Deposit confirmed " + formatDate(receipt.depositConfirmedAt) : "Expected deposit " + payrollDateLabel(receipt.depositDate) + " · Awaiting confirmation"}</p>}<p>Work through {receipt.through} · {receipt.method||"Method not specified"}</p><p>{dollars(receipt.grossCents,true)} earnings settled · {dollars(receipt.deductionCents,true)} rental deductions</p>{receipt.note&&<p>{receipt.note}</p>}<small>Receipt {receipt.id.slice(0,8)}</small></details>) : <p>Payments recorded here will appear with a receipt and the work dates covered. Earlier payments remain included in the totals.</p>}
       </article>
       <RentalDeductions charges={payroll?.rentalCharges ?? []} policies={payroll?.rentalPolicies} employees={employees} rentals={rentals} isOwner={isOwner} />
     </section>

@@ -1,6 +1,24 @@
 {
-  "currentVersion": "2.63.0",
+  "currentVersion": "2.64.0",
   "releases": [
+    {
+      "id": "2026-12-17-deposit-confirmations",
+      "version": "2.64.0",
+      "date": "2026-12-17",
+      "category": "Payouts",
+      "title": "Confirm deposits before sending held pay alerts",
+      "changes": [
+        "Record payment shows when an alert will go out. Held receipts update balances immediately and wait for individual confirmation in Payouts.",
+        "Quick sign-in can save your login in supported browser password managers."
+      ],
+      "employee": {
+        "title": "Pending deposits and faster sign-in",
+        "changes": [
+          "Payment history shows when a deposit is still awaiting confirmation. Your paid alert follows confirmation for these payments.",
+          "In supported browsers, use Quick sign-in to save your login in your password manager."
+        ]
+      }
+    },
     {
       "id": "2026-12-17-shared-uploads",
       "version": "2.63.0",

@@ -10,6 +10,12 @@ const day = value => studioLocal(value).slice(0, 10);
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value))))].map(b => b.toString(16).padStart(2,'0')).join('');
 const rows = async (db, query, ...args) => (await db.prepare(query).bind(...args).all()).results;
 
+// The last run before the new biweekly schedule has its own confirmed cutoff.
+// Use the work date even if the owner leaves the free-text payment method blank.
+// The date only unlocks manual confirmation. No timer releases an alert.
+const transitionRun = { through: '2026-12-16', depositDate: '2026-12-23' };
+const pendingDeposit = "json_extract(data,'$.depositDate') IS NOT NULL AND json_extract(data,'$.depositConfirmedAt') IS NULL";
+
 /** A single ledger powers the preview, receipt, and every current-balance display. */
 export async function paymentAccounts(db, user, now = Date.now()) {
   const employee = ['owner','sync'].includes(user) ? null : user;
@@ -25,7 +31,10 @@ export async function paymentAccounts(db, user, now = Date.now()) {
     rows(db, 'SELECT data FROM team_assignments'),
     rows(db, 'SELECT * FROM payroll_rental_deductions WHERE (? IS NULL OR employee_id=?)', employee, employee),
     rows(db, 'SELECT data FROM team_creative_assignments WHERE (? IS NULL OR employee_id=?)', employee, employee),
-    rows(db, 'SELECT data FROM payroll_receipts WHERE (? IS NULL OR employee_id=?) ORDER BY created_at DESC LIMIT 50', employee, employee),
+    // A still-held receipt must remain actionable even after 50 newer payments.
+    rows(db, `SELECT data FROM payroll_receipts WHERE (? IS NULL OR employee_id=?) AND
+      (${pendingDeposit} OR id IN (SELECT id FROM payroll_receipts WHERE (? IS NULL OR employee_id=?)
+        ORDER BY created_at DESC,id DESC LIMIT 50)) ORDER BY created_at DESC,id DESC`, employee, employee, employee, employee),
     rows(db, 'SELECT user_id, rental_deduction_start FROM team_roster WHERE rental_deduction_start IS NOT NULL AND (? IS NULL OR user_id=?)', employee, employee),
   ]);
   const rentalPolicies = policies.map(row => ({ employeeId: row.user_id, startDate: row.rental_deduction_start }));
@@ -80,7 +89,8 @@ export async function paymentAccounts(db, user, now = Date.now()) {
   });
   const current=(await db.prepare('SELECT revision FROM payroll_account_revision WHERE id=1').first()).revision;
   if(current!==revision) throw new PayrollAccountConflict('Pay changed while loading. Review the current balance again.');
-  return {accountRevision:revision,accounts,earnings,rentalCharges:charges,rentalPayments,rentalPolicies,paymentReceipts:receipts.map(r=>JSON.parse(r.data))};
+  const suggestRun=user==='owner' && day(now)>transitionRun.through && day(now)<=transitionRun.depositDate;
+  return {...(suggestRun ? {suggestedPaymentThrough:transitionRun.through} : {}),accountRevision:revision,accounts,earnings,rentalCharges:charges,rentalPayments,rentalPolicies,paymentReceipts:receipts.map(r=>JSON.parse(r.data))};
 }
 
 export async function paymentPreview(db, employeeId, through, fail) {
@@ -93,15 +103,45 @@ export async function paymentPreview(db, employeeId, through, fail) {
   const grossCents=sum(items,'outstandingCents'),rentalBalanceCents=sum(charges,'outstandingCents');
   const deductionCents=Math.min(grossCents,rentalBalanceCents),cashCents=grossCents-deductionCents;
   const after=state.accounts[0].netCents-cashCents;
-  const reviewKey=await hash({employeeId,through,revision:state.accountRevision,items,charges,grossCents,deductionCents,cashCents});
-  return {employeeId,through,reviewKey,revision:state.accountRevision,items,charges,grossCents,deductionCents,cashCents,
+  const depositDate=cashCents>0 && through===transitionRun.through ? transitionRun.depositDate : null;
+  const reviewKey=await hash({employeeId,through,depositDate,revision:state.accountRevision,items,charges,grossCents,deductionCents,cashCents});
+  return {employeeId,through,depositDate,reviewKey,revision:state.accountRevision,items,charges,grossCents,deductionCents,cashCents,
     remainingPayableCents:Math.max(0,after),carryForwardCents:Math.max(0,-after),
     reviewCount:state.accounts[0].reviewCount};
+}
+
+async function confirmDeposit({db,env,ctx,fail},id,input) {
+  if(input?.confirmed!==true)fail(400,'Confirm that Gusto paid this person first.');
+  const row=await db.prepare('SELECT data,employee_id FROM payroll_receipts WHERE id=?').bind(id).first();
+  if(!row)fail(404,'Receipt not found.');
+  const receipt=JSON.parse(row.data);
+  if(!receipt.depositDate || !(receipt.cashCents>0) || input.employeeId!==row.employee_id)
+    fail(409,'This payment has no matching deposit to confirm.');
+  const now=Date.now();
+  if(day(now)<receipt.depositDate)fail(409,'Wait until the expected deposit date and verify the payment in Gusto.');
+  if(receipt.depositConfirmedAt)return {confirmed:true,duplicate:true};
+
+  // Inserting into team_notification_events immediately creates the inbox item.
+  // Only the winner of the conditional update can enqueue it, even when push
+  // delivery has already drained the queue by the time a retry arrives.
+  const event=crypto.randomUUID();
+  const [updated]=await db.batch([
+    db.prepare(`UPDATE payroll_receipts SET data=json_set(data,'$.depositConfirmedAt',?,'$.depositConfirmationId',?)
+      WHERE id=? AND employee_id=? AND ${pendingDeposit}`)
+      .bind(new Date(now).toISOString(),event,id,row.employee_id),
+    db.prepare(`INSERT INTO team_notification_events(id,user_id,kind,payload,due_at)
+      SELECT ?,employee_id,'notice',?,? FROM payroll_receipts WHERE id=? AND json_extract(data,'$.depositConfirmationId')=?`)
+      .bind(event,JSON.stringify(paymentNotification(row.employee_id)),now,id,event),
+  ]);
+  if(updated.meta.changes)ctx.waitUntil(flushAlerts(env));
+  return {confirmed:true,duplicate:!updated.meta.changes};
 }
 
 export async function paymentRoute({request,db,user,env,ctx,body,fail}) {
   const url=new URL(request.url);
   if(user!=='owner') fail(403,'Only Smooth can record team payments.');
+  const confirm=url.pathname.match(/^\/payroll\/payments\/([a-f0-9-]{36})\/confirm-deposit$/);
+  if(request.method==='POST'&&confirm)return confirmDeposit({db,env,ctx,fail},confirm[1],await body(request));
   if(request.method==='GET'&&/^\/payroll\/payments\/[a-f0-9-]{36}$/.test(url.pathname)) { const row=await db.prepare('SELECT data FROM payroll_receipts WHERE id=?').bind(url.pathname.split('/').pop()).first(); return {receipt:row?JSON.parse(row.data):null}; }
   if(request.method==='GET'&&url.pathname==='/payroll/payments/preview')
     return paymentPreview(db,url.searchParams.get('employee'),url.searchParams.get('through'),fail);
@@ -125,7 +165,7 @@ export async function paymentRoute({request,db,user,env,ctx,body,fail}) {
   let remainingDeduction=preview.deductionCents;
   const items=preview.items.map(item=>{const deductionCents=Math.min(remainingDeduction,item.outstandingCents);remainingDeduction-=deductionCents;
     return {...item,deductionCents,cashCents:item.outstandingCents-deductionCents};});
-  const receipt={id:input.id,employeeId:input.employeeId,through:input.through,recordedAt:now,method:input.method.trim(),note:input.note.trim(),
+  const receipt={...(preview.depositDate ? {depositDate:preview.depositDate} : {}),id:input.id,employeeId:input.employeeId,through:input.through,recordedAt:now,method:input.method.trim(),note:input.note.trim(),
     grossCents:preview.grossCents,deductionCents:preview.deductionCents,cashCents:preview.cashCents,items,
     rentalCharges:preview.charges,
     remainingPayableCents:preview.remainingPayableCents,carryForwardCents:preview.carryForwardCents};
@@ -155,13 +195,13 @@ export async function paymentRoute({request,db,user,env,ctx,body,fail}) {
     SELECT ?,json_extract(value,'$.rentalId'),json_extract(value,'$.amountCents') FROM json_each(?) WHERE ${guard}
     ON CONFLICT(employee_id,rental_id) DO UPDATE SET amount_cents=amount_cents+excluded.amount_cents`)
     .bind(input.employeeId,JSON.stringify(deductions),input.id,mutation));
-  // Receipt and alert commit together. Duplicate or stale saves cannot create
-  // a second alert, and applying deductions alone is not a cash payment.
-  if(receipt.cashCents>0)statements.push(db.prepare(`INSERT INTO team_notification_events(id,user_id,kind,payload,due_at)
+  // Held payments must create neither an inbox item nor a queued push.
+  const notifyNow=receipt.cashCents>0 && !receipt.depositDate;
+  if(notifyNow)statements.push(db.prepare(`INSERT INTO team_notification_events(id,user_id,kind,payload,due_at)
     SELECT ?,?,'notice',?,? WHERE ${guard}`)
     .bind(mutation,receipt.employeeId,JSON.stringify(paymentNotification(receipt.employeeId)),Date.now(),input.id,mutation));
   const result=await db.batch(statements);
   if(!result[0].meta.changes){const saved=await existing();if(saved)return saved;fail(409,'Pay changed while saving. Review the updated balance.');}
-  if(receipt.cashCents>0)ctx.waitUntil(flushAlerts(env));
+  if(notifyNow)ctx.waitUntil(flushAlerts(env));
   return {receipt,duplicate:false};
 }

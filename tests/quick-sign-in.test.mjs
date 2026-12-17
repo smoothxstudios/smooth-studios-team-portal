@@ -7,7 +7,7 @@ let secret = new Uint8Array(32).fill(7), supported = true, cancel = false;
 const rawId = new Uint8Array([1, 2, 3, 4]).buffer;
 let selectedId = rawId, selectedProfile = "owner", lastRequest, transports = ["internal", "hybrid"];
 Object.defineProperties(globalThis, {
-  isSecureContext: { configurable: true, value: true },
+  isSecureContext: { configurable: true, writable: true, value: true },
   location: { configurable: true, value: { origin: "https://dashboard.smoothstudios.co", hostname: "dashboard.smoothstudios.co" } },
   localStorage: { configurable: true, value: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) } },
   PublicKeyCredential: { configurable: true, value: { isUserVerifyingPlatformAuthenticatorAvailable: async () => true } },
@@ -103,4 +103,28 @@ test("wrong-account passkeys, cancelled recovery, and missing encryption support
   assert.equal(values.get("smooth-quick-sign-in:v1:owner"), saved);
   supported = true;
   assert.equal(await quickSignInPassword("owner"), password);
+});
+
+test("password save requires a secure browser manager and keeps no dashboard copy",async t=>{
+  const { supportsPasswordSave, requestPasswordSave } = await import("../lib/quick-sign-in.mjs");
+  const stored=[];
+  const manager = navigator.credentials;
+  t.after(()=>{delete manager.store;delete globalThis.PasswordCredential;globalThis.isSecureContext=true;});
+  assert.equal(supportsPasswordSave(),false);
+  await assert.rejects(requestPasswordSave(profile,password));
+  manager.store=async credential=>stored.push(credential);
+  globalThis.PasswordCredential=class {constructor(fields){Object.assign(this,fields);}};
+  globalThis.isSecureContext=false;
+  await assert.rejects(requestPasswordSave(profile,password));
+  globalThis.isSecureContext=true;
+  await assert.rejects(requestPasswordSave(profile,""));
+  assert.equal(stored.length,0);
+  await requestPasswordSave(profile,password);
+  assert.equal(stored.length,1);
+  assert.equal(stored[0].id,"smooth");
+  assert.equal(stored[0].password,password);
+  assert.equal(values.size,0);
+  manager.store=async()=>{throw new DOMException("Cancelled","NotAllowedError");};
+  await assert.rejects(requestPasswordSave(profile,password));
+  assert.equal(values.size,0);
 });
