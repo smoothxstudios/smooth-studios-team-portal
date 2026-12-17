@@ -3,7 +3,7 @@ import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useClock } from "@/lib/use-clock";
 
 import { useMemo } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { agendaOnDay, buildScheduleAgenda } from "@/lib/schedule-agenda.mjs";
 import type { ScheduleEntry, WorkEntry } from "@/lib/schedule-calendar-types";
@@ -16,9 +16,9 @@ export function EmployeeScheduleToolbar({ view, onView, onAvailability }: {
 }) {
   return <div className="employee-schedule-toolbar">
     <nav className="employee-schedule-switch" aria-label="Schedule views">
-      {(["upcoming", "studio", "past"] as const).map(value => <Button key={value} variant="ghost" aria-pressed={view === value} onClick={() => onView(value)}>{value === "upcoming" ? "Upcoming" : value === "studio" ? "Studio calendar" : "Past"}</Button>)}
+      {(["upcoming", "studio", "past"] as const).map(value => <Button key={value} variant="ghost" aria-pressed={view === value} onClick={() => onView(value)}>{value === "upcoming" ? "Upcoming" : value === "studio" ? "Request Work" : "Past"}</Button>)}
+      <Button variant="ghost" onClick={onAvailability}>Availability</Button>
     </nav>
-    <Button variant="outline" onClick={onAvailability}><CalendarDays size={16} />Availability</Button>
   </div>;
 }
 

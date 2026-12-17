@@ -1,6 +1,25 @@
 {
-  "currentVersion": "2.62.1",
+  "currentVersion": "2.63.0",
   "releases": [
+    {
+      "id": "2026-12-17-shared-uploads",
+      "version": "2.63.0",
+      "date": "2026-12-17",
+      "category": "Scheduling",
+      "title": "Team uploads, Request Work and clearer pay dates",
+      "changes": [
+        "Anyone on the team can upload from the start of an appointment onward. Uploads leave assignments and pay unchanged.",
+        "Request Work lists days with open rentals. The phone menu takes less space and long guideline questions have room to wrap.",
+        "Payroll reminders show work covered, when to submit in Gusto and when the team gets paid. Choose a Monday and adjust the first unpaid day when switching schedules."
+      ],
+      "employee": {
+        "title": "Upload to any appointment and find open rentals",
+        "changes": [
+          "Use Upload Content on Home or Schedule to find a live or past team booking by date. Uploads open at the start time.",
+          "Choose Request Work and pick a day with open rentals. Availability stays beside the other schedule controls."
+        ]
+      }
+    },
     {
       "id": "2026-12-17-photoshoot-details",
       "version": "2.62.1",

@@ -1,4 +1,5 @@
 "use client";
+import { UploadBookingPicker } from "@/components/upload-booking-picker";
 import { AppointmentDetail } from "@/components/appointment-detail";
 import { OwnerDailyActions } from "@/components/dashboard/daily-actions";
 import { TimeBlockDialog } from "@/components/time-block-dialog";
@@ -82,6 +83,7 @@ export function TeamSchedulingPage({ userId, isOwner, token, onSetup, calendarSy
     {ownerHome && <OwnerDailyActions schedule={schedule} loading={loading} onOpen={openWork} onSchedule={ownerHome.onSchedule} />}
     {home && <EmployeeHome userId={userId} schedule={schedule} loading={loading} options={home} onBlockTime={() => openBlockTime()} renderOffer={assignmentCard} onOpenRental={id => setDetailId(rentalAlertTargetId(id))} />}
     {!isHome && !availabilityOnly && !isOwner && <EmployeeScheduleToolbar view={scheduleTab} onView={setScheduleTab} onAvailability={onAvailability ?? (() => openBlockTime())} />}
+    {!availabilityOnly && token && (isHome || isOwner || scheduleTab !== "studio") && <UploadBookingPicker token={token} />}
     {!isHome && !availabilityOnly && !isOwner && scheduleTab === "past" && <>{pastContent}<article className="schedule-panel"><h3>Past offers & responses</h3>{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).length ? <div className="schedule-history employee-past-offers">{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).slice(-50).reverse().map(a => <div key={a.id}><span>{date(a.start)} · {a.title}</span><span className="schedule-status">{a.status === "accepted" && a.ownerConfirmation ? "Confirmed by Smooth" : a.status}</span></div>)}</div> : <p className="schedule-empty">{loading ? "Loading past offers…" : "No past offers in this view."}</p>}</article></>}
     {!isHome && !availabilityOnly && !isOwner && scheduleTab === "studio" && schedule && (schedule.studioCalendar
       ? <StudioCalendar calendar={schedule.studioCalendar} busy={busy || needsRefresh} mutate={mutate} />
