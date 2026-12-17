@@ -8,9 +8,10 @@ const { AppointmentDetail } = loadDashboardModule('components/appointment-detail
 const appointment = { id: 'synthetic-rental', title: 'Studio A Rental', customer: 'Example Client',
   start: '2026-10-29T23:00:00Z', end: '2026-10-30T00:00:00Z', priceCents: 5000,
   rentalDetails: 'What color backdrop do you need set up?:\nWhite', acceptedEmployeeIds: ['rayne'] };
-function render(payment, isOwner = false) {
+function render(overrides, isOwner = false) {
+  const booking = { ...appointment, ...overrides };
   return renderToStaticMarkup(createElement(AppointmentDetail, {
-    item: { ...appointment, appointment: { ...appointment, ...payment }, assignments: [], confirmations: [], pendingIds: [] },
+    item: { ...booking, appointment: booking, assignments: [], confirmations: [], pendingIds: [] },
     userId: isOwner ? 'owner' : 'rayne', token: 'synthetic-token', isOwner, busy: false, feedback: null,
     onPayment: () => {}, renderAssignment: () => null, onAssign: () => {}, onRemovePerson: async () => true,
   }));
@@ -55,18 +56,12 @@ test('only owners see removal in appointment details for live and completed rent
   }
 });
 
-test('confirmed photoshoot staff can open the booked-length timer beside the intake answers', () => {
+test('owners and confirmed staff see photoshoot intake answers without a countdown', () => {
   const shoot = { title: 'Quick Graduation Package', end: '2026-10-29T23:30:00Z', rentalDetails: 'School?:\nExample University' };
-  const item = { ...appointment, ...shoot, appointment: { ...appointment, ...shoot }, confirmedIds: ['rayne'], assignments: [], confirmations: [], pendingIds: [] };
-  const panel = (item, userId) => renderToStaticMarkup(createElement(AppointmentDetail, {
-    item, userId, isOwner: false, token: 'synthetic-token', busy: false,
-    renderAssignment: () => null, feedback: null,
-  }));
-  const html = panel(item, 'rayne');
-  assert.match(html, /Photoshoot timer/);
-  assert.match(html, /30:00/);
-  assert.match(html, /Example University/);
-  assert.doesNotMatch(panel(item, 'unassigned'), /Photoshoot timer/);
-  assert.doesNotMatch(panel({ ...item, appointment: { ...item.appointment, cancelled: true } }, 'rayne'), /Photoshoot timer/);
-  assert.doesNotMatch(render({}), /Photoshoot timer/);
+  for (const isOwner of [false, true]) {
+    const html = render(shoot, isOwner);
+    assert.match(html, /Booking details/);
+    assert.match(html, /Example University/);
+    assert.doesNotMatch(html, /role="timer"|Photoshoot timer|Start timer|Reset timer/i);
+  }
 });
