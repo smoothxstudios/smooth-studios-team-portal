@@ -7,6 +7,7 @@ import { AdvanceReview } from "@/components/dashboard/advance-review";
 import { CreativeActionList } from "@/components/dashboard/daily-actions";
 import { OwnerHomeLayout } from "@/components/dashboard/owner-home-layout";
 import { OwnerWeeklyHours } from "@/components/dashboard/owner-weekly-hours";
+import { HeldPaymentAlerts } from "@/components/dashboard/held-payment-alerts";
 import { RecordPaymentDialog } from "@/components/dashboard/record-payment";
 import { FeatureBoundary } from "@/components/ui/feature-boundary";
 
@@ -323,6 +324,8 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
         <div className="dashboard-refresh-body">
         <FeatureBoundary key={view}><div className={`dashboard-content${!isOwner && view === "payouts" ? " employee-earnings-view" : ""}`}>
           {isOwner && view === "overview" && <ContractorRun home token={schedulingToken} open={()=>navigate("payouts")}/>}
+          {isOwner && view === "payouts" && <HeldPaymentAlerts token={schedulingToken} employees={payload.employees}
+            receipts={payroll.state?.paymentReceipts} refresh={payroll.refresh} />}
           {isOwner && view === "payouts" && <ContractorRun token={schedulingToken} payroll={payroll.state}
             employees={payload.employees} stale={!!payroll.error || !!creative.error}
             holds={teamEarnings(payload.employees,rentals,creative.items).filter(p=>p.missingRates>0).map(p=>p.id)}
@@ -389,7 +392,7 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
           </Tabs>}
           {view === "payouts" && <>
             {!isOwner && <div className="employee-earnings-heading"><label>Year<AppSelect value={earningsYear} onValueChange={value => setEarningsYear(Number(value))}>{earningsYears.map(year => <option key={year} value={year}>{year}</option>)}</AppSelect></label></div>}
-            <RecordPaymentDialog key={String(paymentDialogOpen)+payoutEmployee+paidThrough} initialThrough={paidThrough} open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} employeeId={payoutEmployee} employees={payload.employees} token={schedulingToken} onSaved={async()=>{await Promise.all([payroll.refresh(),creative.refresh()]);}} /><PayoutPage token={schedulingToken} paycheckNotice={isOwner ? <TeamNotifications token={schedulingToken} employees={payload.employees} paycheck /> : undefined} addPay={isOwner ? <AddPay token={schedulingToken} employees={payload.employees} state={creative} /> : undefined} creative={creative.items} payroll={payroll.state} employeeId={employeeId} employees={payload.employees} metrics={isOwner ? metrics : employeeEarnings.metrics} monthly={isOwner ? monthly : employeeEarnings.monthly} onContinue={()=>{setPaidThrough(studioLocal(Date.now()).slice(0,10));openPayoutWorkflow();}} paidThrough={paidThrough} payoutEmployee={payoutEmployee} rentals={isOwner ? visibleRentals : employeeEarnings.rentals} setPaidThrough={setPaidThrough} setPayoutEmployee={setPayoutEmployee} />
+            <RecordPaymentDialog key={String(paymentDialogOpen)+payoutEmployee+paidThrough} initialThrough={paidThrough} open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} employeeId={payoutEmployee} employees={payload.employees} token={schedulingToken} onSaved={async()=>{await Promise.all([payroll.refresh(),creative.refresh()]);}} /><PayoutPage token={schedulingToken} paycheckNotice={isOwner ? <TeamNotifications token={schedulingToken} employees={payload.employees} paycheck /> : undefined} addPay={isOwner ? <AddPay token={schedulingToken} employees={payload.employees} state={creative} /> : undefined} creative={creative.items} payroll={payroll.state} employeeId={employeeId} employees={payload.employees} metrics={isOwner ? metrics : employeeEarnings.metrics} monthly={isOwner ? monthly : employeeEarnings.monthly} onContinue={()=>{setPaidThrough(payroll.state?.suggestedPaymentThrough ?? studioLocal(Date.now()).slice(0,10));openPayoutWorkflow();}} paidThrough={paidThrough} payoutEmployee={payoutEmployee} rentals={isOwner ? visibleRentals : employeeEarnings.rentals} setPaidThrough={setPaidThrough} setPayoutEmployee={setPayoutEmployee} />
             <CreativeWorkPage state={creative} employees={payload.employees} isOwner={isOwner} earningsOnly focusLoading={alertWorkLoading} focusId={focusedAlert?.target === "payouts" ? focusedAlert.id : undefined} onCloseFocus={() => setFocusedAlert(null)} year={isOwner ? undefined : earningsYear} />
             {!isOwner && earningsYear === currentYear && <PeriodTotals creative={creative.items} employeeId={employeeId} rentals={visibleRentals} />}
             {!isOwner && employeeEarnings.rentals.length > 0 && <article className="panel employee-earnings-details"><div className="panel-heading"><div><h2>Earnings by appointment</h2><p>Upcoming amounts are estimates. Studio shifts are listed in Schedule.</p></div></div><RentalTable employeeId={employeeId} rentals={employeeEarnings.rentals} /></article>}

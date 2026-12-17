@@ -178,3 +178,25 @@ test('closed financial sections do not render their expensive children',()=>{
   const html=render(DeferredSection,{summary:'Financial reports',children:createElement(Expensive)});
   assert.match(html,/Financial reports/);assert.doesNotMatch(html,/<details[^>]*open/);
 });
+
+test('held payment controls become available on the Eastern deposit day and disappear after confirmation', () => {
+  const { HeldPaymentAlerts }=loadDashboardModule('components/dashboard/held-payment-alerts.tsx');
+  const receipt={id:'test',employeeId:'demo',through:'2026-12-16',cashCents:1250,depositDate:'2026-12-23'};
+  const view=(payment)=>renderToStaticMarkup(createElement(HeldPaymentAlerts,{
+    employees:[{id:'demo',name:'Example'}],receipts:[payment],token:'demo',refresh:async()=>{},
+  }));
+  try {
+    mock.timers.setTime(Date.parse('2026-12-23T04:59:59Z'));
+    const locked=view(receipt);
+    assert.match(locked,/Payment alerts on hold/);
+    assert.match(locked,/Dec 23, 2026/);
+    assert.match(locked,/disabled=""/);
+    assert.match(locked,/Locked until deposit day/);
+    mock.timers.setTime(Date.parse('2026-12-23T05:00:00Z'));
+    assert.match(view(receipt),/Confirm Gusto paid Example/);
+    assert.doesNotMatch(view(receipt),/disabled=""/);
+    assert.equal(view({...receipt,depositConfirmedAt:'2026-12-23T06:00:00Z'}),'');
+    assert.equal(view({...receipt,cashCents:0}),'');
+    assert.equal(view({...receipt,depositDate:null}),'');
+  } finally {mock.timers.setTime(now);}
+});

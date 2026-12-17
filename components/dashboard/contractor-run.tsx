@@ -89,7 +89,7 @@ export function ContractorRun({ token, home, open, payroll, employees=[], review
   const today=now.slice(0,10);
   const [custom,setCustom]=useState<{cycle:string;date:string}>();
   const cycle=next ? next.nominal + "/" + period?.start : "";
-  const date=custom&&custom.cycle===cycle?custom.date:period&&period.end<today?period.end:today;
+  const date=custom&&custom.cycle===cycle?custom.date:payroll?.suggestedPaymentThrough ?? (period&&period.end<today?period.end:today);
   const setThrough=(value:string)=>setCustom({cycle,date:value});
   const rows=result&&result.date===date && result.cycle===cycle ? result.rows : undefined;
   const outdated=stale || !result || tick-result.at>300000 ||

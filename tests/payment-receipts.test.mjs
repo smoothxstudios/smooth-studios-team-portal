@@ -9,7 +9,7 @@ import { buildDashboardPayloads } from '../scripts/lib/dashboard-data.mjs';
 
 const past=new Date(Date.now()-86400000).toISOString(),through=studioLocal(Date.now()).slice(0,10);
 async function setup(){const f=await fixture();delete f.env.VAPID_JWK;return f;}
-async function sync(f, entries){const generation=crypto.randomUUID(),asOf=new Date().toISOString();
+async function sync(f, entries){const generation=crypto.randomUUID(),asOf=new Date(Date.now()).toISOString();
   assert.equal((await f.call('sync','/sync/payroll/import',{generation,asOf,earnings:entries})).status,200);
   const result=await f.call('sync','/sync/payroll/commit',{generation,asOf,count:entries.length});assert.equal(result.status,200,JSON.stringify(result));return result.data;}
 const earning=(id,amount,paid=0,employeeId='rayne')=>({employeeId,rentalId:id,amountCents:amount,paidCents:paid,earnedAt:past,eligible:true});
@@ -112,4 +112,57 @@ test('booking email identifies the renter exactly, hides other payroll, and give
   assert.deepEqual(p.rayne.rentals[0].employeePayouts,{});assert.equal(p.jordyn.rentals.length,0);
   const unknown=buildDashboardPayloads({calendarEvents:[{...event,description:'Name: Rayne\nEmail: unknown@example.invalid\nPrice: $100'}],config,ledger:{employees:{}},overrides:{events:{}},source:'sample'});
   assert.equal(unknown.owner.rentals[0].teamRenterId,'rayne');
+});
+
+test('the transition run saves balances quietly and only Smooth can release one verified deposit at a time',async t=>{
+  const f=await fixture();t.after(f.close);
+  let now=Date.parse('2026-12-17T19:00:00Z');
+  t.mock.method(Date,'now',()=>now);
+  const mine=device('held-recipient'),other=device('still-held');
+  await f.call('rayne','/push/device',mine);await f.call('jordyn','/push/device',other);
+  const sent=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    sent.push({url,payload:mine.decrypt(options.body)});
+    return new Response(null,{status:201});
+  });
+  await sync(f,['rayne','jordyn'].map(employee=>({...earning('held-'+employee,1800,0,employee),earnedAt:'2026-12-16T20:00:00.000Z'})));
+  const save=async id=>{
+    const p=(await f.call('owner','/payroll/payments/preview?employee='+id+'&through=2026-12-16')).data;
+    assert.equal(p.depositDate,'2026-12-23');
+    const request={...input(p),method:id==='rayne'?'':'Gusto',note:'Private detail',depositDate:null};
+    const saved=await f.call('owner','/payroll/payments',request);
+    assert.equal(saved.status,200,JSON.stringify(saved));
+    assert.equal(saved.data.receipt.depositDate,'2026-12-23');
+    assert.equal(saved.data.receipt.remainingPayableCents,0);
+    assert.equal((await f.call('owner','/payroll/payments',request)).data.duplicate,true);
+    return request;
+  };
+  const one=await save('rayne'),two=await save('jordyn');
+  await Promise.all(f.pending);
+  const payroll=(await f.call('owner','/payroll')).data;
+  assert.equal(payroll.suggestedPaymentThrough,'2026-12-16');
+  assert.equal(payroll.paymentReceipts.filter(r=>r.depositDate).length,2);
+  assert.equal(f.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM team_notification_events').get().n,0);
+  const path='/payroll/payments/'+one.id+'/confirm-deposit';
+  const confirm={employeeId:'rayne',confirmed:true};
+  now=Date.parse('2026-12-23T04:59:59.999Z');
+  assert.equal((await f.call('owner',path,confirm)).status,409);
+  now++;
+  for(const user of ['rayne','sync'])assert.equal((await f.call(user,path,confirm)).status,403);
+  assert.equal((await f.call('owner',path,{employeeId:'rayne'})).status,400);
+  assert.equal((await f.call('owner',path,{...confirm,employeeId:'jordyn'})).status,409);
+  assert.equal(paidAlerts(f).length,0);assert.equal(sent.length,0);
+  now=Date.parse('2026-12-24T17:00Z');
+  const results=await Promise.all([f.call('owner',path,confirm),f.call('owner',path,confirm)]);
+  assert.deepEqual(results.map(r=>r.status),[200,200]);
+  assert.equal(results.filter(r=>r.data.duplicate).length,1);
+  await Promise.all(f.pending);
+  assert.equal((await f.call('owner',path,confirm)).data.duplicate,true);
+  assert.equal((await f.call('owner','/payroll/payments',one)).data.duplicate,true);
+  assert.deepEqual(paidAlerts(f).map(r=>r.user_id),['rayne']);
+  assert.deepEqual(sent.map(s=>s.url),[mine.endpoint]);
+  assert.doesNotMatch(sent[0].payload.body,/Private detail|1800|\$18/);
+  assert.equal((await f.call('owner','/payroll/payments/'+one.id)).data.receipt.depositConfirmedAt,new Date(now).toISOString());
+  assert.equal((await f.call('owner','/payroll/payments/'+two.id)).data.receipt.depositConfirmedAt,undefined);
+  assert.equal((await f.call('owner','/payroll')).data.suggestedPaymentThrough,undefined);
 });
