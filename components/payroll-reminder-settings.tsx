@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-controls";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { teamRequest } from "@/lib/team-api";
-import { payrollDateLabel, suggestedPayday, upcomingPayroll } from "@/lib/team-payroll-calendar.mjs";
+import { periodLabel, payrollDateLabel, suggestedPayday, upcomingPayroll } from "@/lib/team-payroll-calendar.mjs";
 import { studioLocal } from "@/lib/team-schedule.mjs";
 
 type Settings = { enabled: boolean; anchor: string; lead: number; revision: number };
@@ -17,10 +17,11 @@ export function PayrollReminderSettings({ token }: { token: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const localNow = studioLocal(Date.now());
+  const [localNow, setLocalNow] = useState(() => studioLocal(Date.now()));
   const cycle = draft && upcomingPayroll(draft.anchor, draft.lead, localNow.slice(0, 10));
 
   async function load() {
+    setLocalNow(studioLocal(Date.now()));
     setSaved(false);
     setError("");
     setDraft(null);
@@ -37,6 +38,7 @@ export function PayrollReminderSettings({ token }: { token: string }) {
     setError("");
     try {
       setDraft(await teamRequest<Settings>(token, "/payroll-reminders", draft, "PUT"));
+      window.dispatchEvent(new Event("smooth-reminders"));
       setSaved(true);
       setOpen(false);
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn’t save payroll reminders."); }
@@ -48,20 +50,21 @@ export function PayrollReminderSettings({ token }: { token: string }) {
     <span className="sr-only" role="status">{saved && "Payroll reminder settings saved."}</span>
     <Dialog open={open} onOpenChange={next => { if (!busy) setOpen(next); }}>
       <DialogContent className="payroll-reminder-dialog" closeDisabled={busy}>
-        <DialogHeader><DialogTitle>Payroll reminders</DialogTitle><DialogDescription>Get an owner alert when it’s time to submit team pay in Gusto.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Payroll reminders</DialogTitle><DialogDescription>Choose the day contractors should receive money. We count backward to estimate when to submit in Gusto.</DialogDescription></DialogHeader>
         {draft ? <div className="payroll-reminder-fields">
           <label className="payroll-reminder-toggle"><input type="checkbox" checked={draft.enabled} onChange={e => setDraft({ ...draft, enabled: e.target.checked, anchor: cycle ? draft.anchor : suggestedPayday() })} />Remind me every two weeks</label>
           {draft.enabled && <>
-            <label>First scheduled payday<Input type="date" value={draft.anchor} onChange={e => setDraft({ ...draft, anchor: e.target.value })} /></label>
-            <label>Gusto processing speed<AppSelect aria-label="Gusto processing speed" value={String(draft.lead)} onValueChange={v => setDraft({ ...draft, lead: Number(v) })}>
+            <label>First payday (choose a Monday)<Input type="date" value={draft.anchor} onChange={e => setDraft({ ...draft, anchor: e.target.value })} /></label>
+            <label>Business days Gusto needs<AppSelect aria-label="Gusto processing speed" value={String(draft.lead)} onValueChange={v => setDraft({ ...draft, lead: Number(v) })}>
               <option value="4">4 business days</option><option value="2">2 business days</option><option value="1">1 business day</option>
             </AppSelect></label>
             {cycle ? <div className="payroll-reminder-preview" aria-live="polite">
+              <span>Work period · {periodLabel(cycle.nominal)}</span>
               <strong>Payday · {payrollDateLabel(cycle.payday)}</strong>
-              <span>Submit by 7 PM ET on {payrollDateLabel(cycle.submit)}.</span>
+              <span>Estimated cutoff · 7 PM ET on {payrollDateLabel(cycle.submit)}.</span>
               <span>{localNow >= cycle.submit + "T19:00" ? "This cycle’s submission cutoff has passed. Check the deposit date in Gusto." : "Your reminder arrives at noon Eastern on the submission day."}</span>
             </div> : <p role="status">Choose a weekday for your first scheduled payday.</p>}
-            <p>Use the speed shown in your Gusto account. A bank holiday moves payday to the preceding business day.</p>
+            <p>The two-week period closes on Sunday, leaving a full week before a Monday payday. Check the contractor payment speed in Gusto. We skip weekends and bank holidays. A holiday payday moves earlier without changing the two-week cycle. Confirm the deadline in Gusto before paying.</p>
           </>}
         </div> : busy && <p role="status">Loading settings…</p>}
         {error && <p role="alert">{error}</p>}

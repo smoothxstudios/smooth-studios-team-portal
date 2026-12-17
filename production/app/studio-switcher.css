@@ -1,0 +1,21 @@
+.ss-switch {
+  --ss-edge: var(--line,var(--border));
+  --ss-fill: var(--panel2,var(--secondary));
+  --ss-red: var(--accent-ink,var(--accent-foreground));
+  flex: none; margin: 4px 10px 12px; border: 1px solid var(--ss-edge);
+  border-radius: 12px; font: 600 13px/1.25 Inter, system-ui, sans-serif;
+  color: var(--text,var(--foreground)); letter-spacing: -.015em;
+}
+.ss-switch > summary, .ss-switch > nav > * {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px;
+  color: inherit; border-radius: 11px; text-decoration: none; cursor: pointer;
+}
+.ss-switch summary::-webkit-details-marker { display: none }
+.ss-switch summary svg:first-child { color: var(--ss-red) }
+.ss-switch svg { flex: none }
+.ss-switch svg:last-child { margin-left: auto; opacity: .75 }
+.ss-switch > nav { display: grid; border-top: 1px solid var(--ss-edge); padding: 4px; font-size: 12px }
+.ss-switch > nav > * { padding-inline: 6px }
+.ss-switch > nav > span { color: var(--ss-red); background: var(--accent); cursor: default }
+.ss-switch a:hover, .ss-switch summary:hover { background: var(--ss-fill) }
+.ss-switch :focus-visible { outline: 2px solid var(--ss-red); outline-offset: -2px }

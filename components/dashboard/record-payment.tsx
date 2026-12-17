@@ -15,11 +15,12 @@ type Preview = {
   items: { kind: string; sourceId: string; title: string; customer?: string; earnedAt: string; outstandingCents: number }[];
   charges: { rentalId: string; title: string; earnedAt: string; outstandingCents: number }[];
 };
-export function RecordPaymentDialog({open,onOpenChange,employeeId,employees,token,onSaved,request=teamRequest}: {
+export function RecordPaymentDialog({open,onOpenChange,employeeId,employees,token,onSaved,initialThrough,request=teamRequest}: {
+  initialThrough?: string;
   request?: typeof teamRequest;
   open:boolean;onOpenChange:(open:boolean)=>void;employeeId:string;employees:Employee[];token:string;onSaved:()=>Promise<unknown>;
 }) {
-  const [through,setThrough]=useState(()=>studioLocal(Date.now()).slice(0,10));
+  const [through,setThrough]=useState(()=>initialThrough||studioLocal(Date.now()).slice(0,10));
   const [preview,setPreview]=useState<Preview|null>(null),[receipt,setReceipt]=useState<PaymentReceipt|null>(null);
   const [method,setMethod]=useState(""),[note,setNote]=useState(""),[error,setError]=useState("");
   const [busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[confirmed,setConfirmed]=useState(false);
@@ -61,7 +62,7 @@ export function RecordPaymentDialog({open,onOpenChange,employeeId,employees,toke
       {preview.charges.length>0&&<details className="payment-line-items"><summary>Studio rentals deducted</summary>{preview.charges.map(item=><div key={item.rentalId}><span>{item.title}<small>{formatDate(item.earnedAt)}</small></span><strong>{dollars(item.outstandingCents,true)}</strong></div>)}</details>}
       <p>After recording: <b>{dollars(preview.remainingPayableCents,true)}</b> still owed{preview.carryForwardCents>0?` · ${dollars(preview.carryForwardCents,true)} rental balance carries forward`:""}.</p>
       {preview.reviewCount>0&&<p role="alert">A rental already deducted has changed. Review that charge before recording another payment.</p>}
-      <label className="payout-control">Payment method<input value={method} disabled={busy||!!attempt.current} maxLength={80} placeholder="Cash App, Zelle, cash…" onChange={e=>setMethod(e.target.value)}/></label>
+      <label className="payout-control">Payment method<input value={method} disabled={busy||!!attempt.current} maxLength={80} placeholder="Gusto, Cash App, Zelle, cash…" onChange={e=>setMethod(e.target.value)}/></label>
       <label className="payout-control">Note (optional)<input value={note} disabled={busy||!!attempt.current} maxLength={1000} onChange={e=>setNote(e.target.value)}/></label>
       <ConfirmationRow checked={confirmed} disabled={busy} onCheckedChange={setConfirmed}>{preview.cashCents>0?`I already sent ${dollars(preview.cashCents,true)} to ${name}.`:"Apply these rental deductions. No cash payment is needed."}</ConfirmationRow>
 

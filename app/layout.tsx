@@ -4,6 +4,7 @@ import { dashboardBasePath } from "@/lib/site-path.mjs";
 import { dashboardThemeScript } from "@/lib/dashboard-theme.mjs";
 import type { Metadata } from "next";
 import "./globals.css";
+import "./studio-switcher.css";
 
 // Shared controls override legacy styles; focused page styles follow.
 import "./design-system.css";

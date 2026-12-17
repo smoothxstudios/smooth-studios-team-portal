@@ -1,5 +1,6 @@
 "use client";
 
+import { StudioSwitcher } from "@/components/studio-switcher";
 import { UnreadBadge } from "@/components/alerts";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,11 +22,8 @@ CalendarDays,
 ChevronRight,
 ClipboardCheck,
 ClipboardList,
-ExternalLink,
-FolderOpen,
 House,
 LayoutDashboard,
-Link2,
 Menu,
 Settings,
 Users,
@@ -70,6 +68,7 @@ export function DashboardNavigation({ isOwner, accountId, view, onNavigate, unre
   ];
 
   return <nav aria-label="Dashboard sections" className="studio-navigation">
+    <StudioSwitcher current="studio" account={accountId} close={closeMobileMenu} />
     {groups.map(group => {
       const groupItems = items.filter(item => item.group === group.key);
       if (!groupItems.length) return null;
@@ -85,18 +84,6 @@ export function DashboardNavigation({ isOwner, accountId, view, onNavigate, unre
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          {group.key === "resources" && <>
-            <SidebarMenuItem className="studio-connected-start"><SidebarMenuButton asChild tooltip="Productions · opens in a new tab">
-              <a href={`https://smooth-studios-production.smoothxstudios.workers.dev/?from=studio&account=${encodeURIComponent(accountId === "owner" ? "smooth" : accountId)}`} target="_blank" rel="noopener noreferrer" onClick={closeMobileMenu} aria-label="Productions (opens in a new tab)" title="Opens in a new tab">
-                <Link2 aria-hidden="true" /><span>Productions</span><ExternalLink className="sidebar-external-icon" aria-hidden="true" />
-              </a>
-            </SidebarMenuButton></SidebarMenuItem>
-            <SidebarMenuItem><SidebarMenuButton asChild tooltip="Content Vault · opens in a new tab">
-              <a href="https://content.smoothstudios.co/" target="_blank" rel="noopener noreferrer" onClick={closeMobileMenu} aria-label="Content Vault (opens in a new tab)" title="Opens in a new tab">
-                <FolderOpen aria-hidden="true" /><span>Content Vault</span><ExternalLink className="sidebar-external-icon" aria-hidden="true" />
-              </a>
-            </SidebarMenuButton></SidebarMenuItem>
-          </>}
         </SidebarMenu></SidebarGroupContent>
       </SidebarGroup>;
     })}
