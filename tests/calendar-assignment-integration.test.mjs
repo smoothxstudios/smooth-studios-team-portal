@@ -3,6 +3,9 @@ import test from 'node:test';
 import { fixture } from './helpers/notification-fixture.mjs';
 import { calendarDeliveryStatus } from '../lib/calendar-delivery-status.mjs';
 
+// Assignments require an upcoming booking, even after the fixture date passes.
+test.beforeEach(t => t.mock.method(Date, 'now', () => Date.parse('2026-12-19T15:00:00Z')));
+
 const appointment = { id: 'synthetic-calendar-event', title: 'Studio A Rental', customer: 'Synthetic Customer', priceCents: 5000,
   start: '2026-12-20T14:00:00.000Z', end: '2026-12-20T15:00:00.000Z', acceptedEmployeeIds: [] };
 const configuration = { calendarId: 'synthetic-calendar@example.invalid', employees: [

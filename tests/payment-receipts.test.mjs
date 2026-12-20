@@ -17,8 +17,8 @@ async function manual(f,amount){const r=await f.call('owner','/creative-work/man
 async function preview(f,id='rayne'){const r=await f.call('owner',`/payroll/payments/preview?employee=${id}&through=${through}`);assert.equal(r.status,200,JSON.stringify(r));return r.data;}
 const input=p=>({id:crypto.randomUUID(),employeeId:p.employeeId,through:p.through,revision:p.revision,reviewKey:p.reviewKey,cashCents:p.cashCents,method:'Synthetic',note:''});
 const paidAlerts=f=>f.DB.sqlite.prepare("SELECT * FROM team_inbox WHERE title='You just got paid 💸'").all();
-function rentalCharge(f,amount,paid=0,id='own-studio'){
-  const a={id,title:'Studio A Rental',customer:'Synthetic renter',teamRenterId:'rayne',priceCents:amount,paidOnlineCents:paid,fullyPaid:paid>=amount,start:new Date(Date.parse(past)-3600000).toISOString(),end:past,acceptedEmployeeIds:[]};
+function rentalCharge(f,amount,paid=0,id='own-studio',end='2026-11-02T17:00:00Z'){
+  const a={id,title:'Studio A Rental',customer:'Synthetic renter',teamRenterId:'rayne',priceCents:amount,paidOnlineCents:paid,fullyPaid:paid>=amount,start:new Date(Date.parse(end)-3600000).toISOString(),end,acceptedEmployeeIds:[]};
   f.DB.sqlite.prepare('INSERT INTO team_appointments(generation,id,data) VALUES (?,?,?)').run('',id,JSON.stringify(a));return a;
 }
 test('one payment settles appointment and added pay, verifies zero, and stale payloads use live paid amounts',async()=>{
@@ -43,7 +43,7 @@ test('already-marked rentals stay paid while training is included, and later ear
   assert.equal((await f.call('owner','/payroll/payments',input(p))).status,200);
   await manual(f,800);assert.equal((await preview(f)).cashCents,800);
 });
-test('own rentals deduct full price regardless of online payments, offset cash once, and preserve a carried balance',async()=>{
+test('legacy own rentals deduct full price regardless of online payments, offset cash once, and preserve a carried balance',async()=>{
   const f=await setup();await sync(f,[earning('shift',6000)]);rentalCharge(f,10000,2500);
   let p=await preview(f);assert.equal(p.grossCents,6000);assert.equal(p.deductionCents,6000);assert.equal(p.cashCents,0);assert.equal(p.carryForwardCents,4000);
   assert.equal((await f.call('owner','/payroll/payments',input(p))).status,200);
@@ -165,4 +165,27 @@ test('the transition run saves balances quietly and only Smooth can release one 
   assert.equal((await f.call('owner','/payroll/payments/'+one.id)).data.receipt.depositConfirmedAt,new Date(now).toISOString());
   assert.equal((await f.call('owner','/payroll/payments/'+two.id)).data.receipt.depositConfirmedAt,undefined);
   assert.equal((await f.call('owner','/payroll')).data.suggestedPaymentThrough,undefined);
+});
+
+test('discounted team rental offsets earnings once through preview and receipt', async t => {
+  let now = Date.parse('2026-12-21T18:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const f = await setup();
+  t.after(() => f.close());
+  const shift = { ...earning('covered-shift', 6000), earnedAt:'2026-12-20T16:00:00.000Z' };
+  await sync(f, [shift]);
+  rentalCharge(f, 6000, 2000, 'discounted', '2026-12-20T17:00:00Z');
+  const path = '/payroll/payments/preview?employee=rayne&through=2026-12-20';
+  const p = (await f.call('owner', path)).data;
+  assert.equal(p.deductionCents, 2500);
+  assert.equal(p.cashCents, 3500);
+  assert.equal(p.charges[0].discountCents, 1500);
+  assert.equal(p.charges[0].creditCents, 2000);
+  assert.equal((await f.call('owner','/payroll/payments',input(p))).status, 200);
+  now += 60000;
+  await sync(f, [shift]);
+  const state = (await f.call('rayne','/payroll')).data;
+  assert.equal(state.rentalCharges[0].appliedCents, 2500);
+  assert.equal(state.accounts[0].rentalBalanceCents, 0);
+  assert.equal((await f.call('owner', path)).data.deductionCents, 0);
 });

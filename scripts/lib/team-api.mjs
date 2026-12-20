@@ -19,7 +19,7 @@ export async function syncTeamSchedule(rentals, ownerPassword, calendarConfigura
   // quoted price, paid-online amount and setup answers for the assigned team.
   // Stripe identifiers, credentials, admin links and raw descriptions stay out.
   const appointments = rentals.map(r => calendarRecord({ id: r.id, title: r.title, studioRoom: r.studioRoom, customer: r.customer ?? "",
-    teamRenterId: r.teamRenterId, ownerAccepted: r.ownerAccepted, start: r.start, end: r.end, priceCents: r.priceCents, fullyPaid: r.fullyPaid,
+    teamRenterId: r.teamRenterId, rentalDeductionWaived: r.rentalDeductionWaived, ownerAccepted: r.ownerAccepted, start: r.start, end: r.end, priceCents: r.priceCents, fullyPaid: r.fullyPaid,
     paidOnlineCents: r.paidOnlineCents, rentalDetails: r.rentalDetails ?? "", acceptedEmployeeIds: r.assignedEmployeeIds,
     calendarInvitations: r.calendarInvitations ?? [] }));
   const synced = await syncRecords({ request, prefix: '/sync', records: appointments, key: calendarKey, field: 'appointments', commitData: { studioBusy },

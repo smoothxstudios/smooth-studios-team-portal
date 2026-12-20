@@ -59,3 +59,11 @@ test("one durable checkout reminder is saved and pushed per assigned person acro
   assert.equal(f.DB.sqlite.prepare("SELECT COUNT(*) n FROM team_inbox WHERE title='Rental balance reminder'").get().n,2);
   assert.equal(f.DB.sqlite.prepare("SELECT expires_at FROM team_inbox WHERE user_id='jordyn' AND title='Rental balance reminder'").get().expires_at,Date.parse(rental.end));
 });
+
+test("staff rentals handled in payroll skip collection while clients keep reminders", () => {
+  const now = Date.parse('2026-12-21T18:00:00Z');
+  const client = booking({ start: iso(now-3000000), end: iso(now+300000) });
+  const team = { ...client, id: "personal", teamRenterId: "rayne" };
+  const candidates = rentalBalanceCandidates([team, client], [], iso(now), now);
+  assert.deepEqual(candidates.map(c => c.id), [client.id, client.id]);
+});

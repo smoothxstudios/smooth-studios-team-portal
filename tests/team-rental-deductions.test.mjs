@@ -194,3 +194,40 @@ test('an already settled rental newly excluded by a cutoff requires review witho
   assert.equal(preview.data.reviewCount, 1);
   f.close();
 });
+
+test('team discount follows Eastern start, credits actual payments, and waives just one rental', async t => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const time = Date.parse('2026-12-20T23:00:00Z');
+  const start = '2026-12-20T05:00:00Z';
+  const rentals = [
+    booking('before', '2026-12-20T04:59:59Z'),
+    booking('waived', start, { paidOnlineCents: 0, rentalDeductionWaived: true }),
+    booking('regular', start, { paidOnlineCents: 0 }),
+    booking('partial', start, { paidOnlineCents: 2000 }),
+    booking('minimum', start, { priceCents: 1500, paidOnlineCents: 0 }),
+    booking('below', start, { priceCents: 1000, paidOnlineCents: 0 }),
+    booking('paid', start, { paidOnlineCents: 6000 }),
+    booking('manual', start, { paidOnlineCents: null, fullyPaid: true }),
+    booking('client', start, { teamRenterId: undefined }),
+    booking('future', '2026-12-21T17:00:00Z'),
+  ];
+  for (const r of rentals) put(f, calendarRecord(r));
+  put(f, booking('cancelled', start, { cancelled: true }));
+  const before = await paymentAccounts(f.DB, 'rayne', time);
+  const amounts = Object.fromEntries(before.rentalCharges.map(c => [c.rentalId, [c.discountCents, c.creditCents, c.amountCents]]));
+  assert.deepEqual(amounts, { before:[0,0,6000], regular:[1500,0,4500], partial:[1500,2000,2500] });
+  assert.equal(before.accounts[0].rentalBalanceCents, 13000);
+  verifyRentalDeductions(before, rentals, new Date(time).toISOString());
+  const wrong = structuredClone(before);
+  wrong.rentalCharges.find(c => c.rentalId === 'regular').amountCents = 6000;
+  assert.throws(() => verifyRentalDeductions(wrong, rentals, new Date(time).toISOString()), /incorrect payroll amount/);
+  for (const r of rentals) put(f, calendarRecord(r));
+  const synced = await paymentAccounts(f.DB, 'rayne', time);
+  assert.deepEqual(synced.accounts, before.accounts);
+  assert.deepEqual(synced.rentalCharges, before.rentalCharges);
+  f.DB.sqlite.prepare('INSERT INTO payroll_rental_deductions(employee_id,rental_id,amount_cents) VALUES (?,?,?)').run('rayne','waived',100);
+  const after = await paymentAccounts(f.DB, 'rayne', time);
+  assert.equal(after.rentalCharges.find(c => c.rentalId === 'waived').needsReview, true);
+  assert.equal(after.accounts[0].rentalBalanceCents, 13000);
+});

@@ -1,4 +1,5 @@
 "use client";
+import { RentalBreakdown } from "./rental-deductions";
 import { Input } from "@/components/ui/input";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmationRow } from "@/components/ui/app-controls";
@@ -15,7 +16,7 @@ type Preview = {
   employeeId: string; through: string; reviewKey: string; revision: number; grossCents: number; deductionCents: number; cashCents: number;
   remainingPayableCents: number; carryForwardCents: number; reviewCount: number;
   items: { kind: string; sourceId: string; title: string; customer?: string; earnedAt: string; outstandingCents: number }[];
-  charges: { rentalId: string; title: string; earnedAt: string; outstandingCents: number }[];
+  charges: { priceCents: number; discountCents?: number; creditCents?: number; appliedCents: number; rentalId: string; title: string; earnedAt: string; outstandingCents: number }[];
 };
 export function RecordPaymentDialog({open,onOpenChange,employeeId,employees,token,onSaved,initialThrough,request=teamRequest}: {
   initialThrough?: string;
@@ -65,7 +66,7 @@ export function RecordPaymentDialog({open,onOpenChange,employeeId,employees,toke
     {(loading || (!preview && !error)) && <div className="payment-loading" role="status"><p>Checking the current balance…</p><div aria-hidden="true" className="payment-loading-lines"><span/><span/><span/><span/></div></div>}
     {preview&&<><dl className="payment-preview-totals"><div><dt>Earned, unpaid</dt><dd>{dollars(preview.grossCents,true)}</dd></div><div><dt>Studio rental deduction</dt><dd>−{dollars(preview.deductionCents,true)}</dd></div><div className="payment-preview-net"><dt>Payment to record</dt><dd>{dollars(preview.cashCents,true)}</dd></div></dl>
       <details className="payment-line-items"><summary>{preview.items.length} earnings included</summary>{preview.items.map(item=><div key={`${item.kind}:${item.sourceId}`}><span><b>{item.title}</b><small>{item.customer?`${item.customer} · `:""}{formatDate(item.earnedAt)}</small></span><strong>{dollars(item.outstandingCents,true)}</strong></div>)}</details>
-      {preview.charges.length>0&&<details className="payment-line-items"><summary>Studio rentals deducted</summary>{preview.charges.map(item=><div key={item.rentalId}><span>{item.title}<small>{formatDate(item.earnedAt)}</small></span><strong>{dollars(item.outstandingCents,true)}</strong></div>)}</details>}
+      {preview.charges.length>0&&<details className="payment-line-items"><summary>Studio rentals deducted</summary>{preview.charges.map(item=><div key={item.rentalId}><span>{item.title}<small>{formatDate(item.earnedAt)}</small><RentalBreakdown charge={item} /></span><strong>{dollars(item.outstandingCents,true)}</strong></div>)}</details>}
       <p>After recording: <b>{dollars(preview.remainingPayableCents,true)}</b> still owed{preview.carryForwardCents>0?` · ${dollars(preview.carryForwardCents,true)} rental balance carries forward`:""}.</p>
       {preview.reviewCount>0&&<p role="alert">A rental already deducted has changed. Review that charge before recording another payment.</p>}
       {preview.cashCents>0 && <div className="payment-alert-timing" role="status">

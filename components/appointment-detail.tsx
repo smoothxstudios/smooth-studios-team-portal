@@ -17,6 +17,7 @@ import type { WorkEntry } from "@/lib/schedule-calendar-types";
 import { canRemoveRentalStaff } from "@/lib/rental-staff.mjs";
 import { bookingType } from "@/lib/booking-type.mjs";
 import { assignmentResponseLabel } from "@/lib/calendar-invitations.mjs";
+import { usesTeamRate } from "@/lib/team-rental-policy.mjs";
 import { appointmentBalance } from "@/lib/daily-actions.mjs";
 import { formatDate, formatTime, dollars } from "@/lib/dashboard-presentation";
 
@@ -52,10 +53,12 @@ export function AppointmentDetail({ item, token, userId, isOwner, busy, renderAs
           <dd>{balance.remaining === null ? (isOwner ? "Unconfirmed" : "Confirm with Smooth") : dollars(balance.remaining, true)}</dd>
         </div>
       </dl>
-      {appointment.fullyPaid && balance.remaining === 0 && (
+      {usesTeamRate(appointment) ? (
+        <p className="appointment-payment-status">Team rental · {appointment.rentalDeductionWaived ? "Deduction waived" : "Handled in payroll"}</p>
+      ) : appointment.fullyPaid && balance.remaining === 0 && (
         <p className="appointment-payment-status"><Check size={14} aria-hidden="true" />Paid in full</p>
       )}
-      {isOwner && onPayment && appointment.priceCents !== null && !appointment.fullyPaid && <Button variant="outline" onClick={() => onPayment(appointment.id)}>Review payment</Button>}
+      {isOwner && onPayment && !usesTeamRate(appointment) && appointment.priceCents !== null && !appointment.fullyPaid && <Button variant="outline" onClick={() => onPayment(appointment.id)}>Review payment</Button>}
     </section>}
     <section><div className="appointment-section-heading"><h3>Assigned people</h3>{isOwner && appointment && <Button disabled={busy} variant="outline" onClick={() => onAssign(appointment.id)}><Plus size={16} />{item.confirmations.length ? "Add person" : "Assign person"}</Button>}</div>
       {!item.confirmations.length && <p className="schedule-small">No one is assigned yet.</p>}
