@@ -77,7 +77,7 @@ export type StudioRulebook = {
 };
 
 export type Rental = {
-  cancelled?: boolean; cancellationReason?: string; teamRenterId?: string; ownerAccepted?: boolean;
+  cancelled?: boolean; cancellationReason?: string; teamRenterId?: string; rentalDeductionWaived?: boolean; ownerAccepted?: boolean;
   calendarInvitations?: { employeeId: string; status: "accepted" | "tentative" | "needsAction" | "declined" }[];
   rentalDetails?: string;
   id: string;
@@ -108,7 +108,7 @@ export type PayrollState = {
   rentalPolicies?: { employeeId: string; startDate: string }[];
   accounts?: PayrollAccount[];
   earnings?: {employeeId:string;kind:string;sourceId:string;outstandingCents:number}[];
-  rentalCharges?: {employeeId:string;rentalId:string;title:string;startAt?:string;earnedAt:string;priceCents:number;paidOnlineCents:number;amountCents:number;appliedCents:number;outstandingCents:number;needsReview:boolean}[];
+  rentalCharges?: {employeeId:string;rentalId:string;title:string;startAt?:string;earnedAt:string;priceCents:number;paidOnlineCents:number;amountCents:number;appliedCents:number;discountCents?:number;creditCents?:number;outstandingCents:number;needsReview:boolean}[];
   rentalPayments?: {employeeId:string;rentalId:string;recordedPaidAmountCents:number;rentalDeductionCents:number}[];
   paymentReceipts?: PaymentReceipt[];
   suggestedPaymentThrough?: string;

@@ -200,3 +200,14 @@ test('held payment controls become available on the Eastern deposit day and disa
     assert.equal(view({...receipt,depositDate:null}),'');
   } finally {mock.timers.setTime(now);}
 });
+
+test('team bookings distinguish payroll, waivers and payment disputes from client bookings', () => {
+  const rental = { ...upcoming, start:'2026-12-21T18:00:00Z', end:'2026-12-21T19:00:00Z',
+    teamRenterId:'rayne', fullyPaid:false, paidOnlineCents:0 };
+  assert.equal(display.customerPaymentState(rental), 'team-rental');
+  assert.equal(display.appointmentStatus(rental), 'team-rental');
+  assert.equal(display.customerPaymentState({...rental, stripePayment:{disputed:true}}), 'review');
+  assert.equal(display.customerPaymentState({...rental, teamRenterId:undefined}), 'pending');
+  assert.match(render(rentalUI.PaymentAmount, {rental, showDetails:true}), /Handled in payroll/);
+  assert.match(render(rentalUI.PaymentAmount, {rental:{...rental, rentalDeductionWaived:true}, showDetails:true}), /Rental deduction waived/);
+});

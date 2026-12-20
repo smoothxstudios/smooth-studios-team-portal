@@ -1,3 +1,4 @@
+import { usesTeamRate } from "@/lib/team-rental-policy.mjs";
 import { categorizeAppointment } from "@/lib/appointment-categories.mjs";
 import { appointmentCancelled } from "@/lib/appointment-lifecycle.mjs";
 import type {
@@ -23,9 +24,9 @@ export type ViewKey = "planner" | "alerts" | "overview" | "rentals" | "team" | "
 
 export type RentalState = "cancelled" | "upcoming" | "earned" | "paid" | "awaiting";
 
-export type CustomerPaymentState = "cancelled" | "paid" | "deposit" | "review" | "pending";
+export type CustomerPaymentState = "team-rental" | "cancelled" | "paid" | "deposit" | "review" | "pending";
 
-export type AppointmentStatus = RentalState | "customer-paid" | "upcoming-paid" | "deposit" | "review";
+export type AppointmentStatus = "team-rental" | RentalState | "customer-paid" | "upcoming-paid" | "deposit" | "review";
 
 export type PaymentFilter = "all" | CustomerPaymentState;
 
@@ -53,6 +54,7 @@ export function durationLabel(rental: Rental) {
 
 export function customerPaymentState(rental: Rental): CustomerPaymentState {
   if (appointmentCancelled(rental)) return "cancelled";
+  if (usesTeamRate(rental)) return rental.stripePayment?.disputed || rental.paymentOverride === false ? "review" : "team-rental";
   if (customerFullyPaid(rental)) return "paid";
   if (rental.stripePayment?.disputed) return "review";
   if (new Date(rental.end).getTime() <= Date.now()) return "review";
@@ -88,6 +90,7 @@ export function eligibleForPayout(rental: Rental, paidThrough: string, employeeS
 export function appointmentStatus(rental: Rental, employeeId?: string): AppointmentStatus {
   const paymentState = customerPaymentState(rental);
   if (paymentState === "cancelled") return "cancelled";
+  if (paymentState === "team-rental") return "team-rental";
   if (paymentState === "deposit") return "deposit";
   if (paymentState === "pending") return "awaiting";
   if (paymentState === "review") return "review";

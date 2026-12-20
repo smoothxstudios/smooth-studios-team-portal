@@ -1,6 +1,6 @@
 import { TEAM, studioLocal, localInstant } from '../lib/team-schedule.mjs';
 import { appointmentCancelled } from '../lib/appointment-lifecycle.mjs';
-import { rentalDeductionDateEligible } from '../lib/team-rental-policy.mjs';
+import { rentalDeductionDateEligible, rentalChargeTerms } from '../lib/team-rental-policy.mjs';
 import { paymentNotification } from './notification-content.mjs';
 import { flushAlerts } from './push.mjs';
 
@@ -59,14 +59,12 @@ export async function paymentAccounts(db, user, now = Date.now()) {
   const charges=appointments.filter(a=>Number.isSafeInteger(a.priceCents) && TEAM.some(p=>p.id!=='owner'&&p.id===a.teamRenterId) && (!employee || a.teamRenterId===employee) &&
     rentalDeductionDateEligible(a.start, deductionStart(a.teamRenterId)) &&
     Date.parse(a.end)<=now && !appointmentCancelled(a,assignments,now)).map(a=>{
-    // Payroll uses the original booking price, independently of customer payments.
-    // Saved deductions are credits against that price, never charged a second time.
-    const amountCents=Math.max(0,a.priceCents);
+    const {amountCents, discountCents, creditCents}=rentalChargeTerms(a);
     const appliedCents=consumed.find(c=>c.employee_id===a.teamRenterId&&c.rental_id===a.id)?.amount_cents??0;
     return {rentalId:a.id,employeeId:a.teamRenterId,title:a.title,startAt:a.start,earnedAt:a.end,priceCents:a.priceCents,
-      paidOnlineCents:a.paidOnlineCents??0,amountCents,appliedCents,outstandingCents:Math.max(0,amountCents-appliedCents),
+      paidOnlineCents:a.paidOnlineCents??0,discountCents,creditCents,amountCents,appliedCents,outstandingCents:Math.max(0,amountCents-appliedCents),
       needsReview:appliedCents>amountCents};
-  });
+  }).filter(c=>c.amountCents>0 || c.appliedCents>0);
   // Removed or reassigned bookings must leave an explicit correction to review.
   for(const prior of consumed) {
     const booking=appointments.find(a=>a.id===prior.rental_id);

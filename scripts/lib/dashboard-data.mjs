@@ -309,10 +309,15 @@ function calendarBooking(event, config, portalRemovals = []) {
   const renterMatches = emailMatches.length ? emailMatches : rentalDeductionDateEligible(start)
     ? config.employees.filter(employee => nameKey(customer) && nameKey(customer) === nameKey(employee.name)) : [];
   const teamRenterId = /studio.*rental|rental.*studio/i.test(title) && renterMatches.length === 1 ? renterMatches[0].id : undefined;
+  // One owner-approved exception. Scope it to the stable Calendar booking AND
+  // roster identity so an import cannot undo it or waive somebody else's rent.
+  const rentalDeductionWaived = teamRenterId &&
+    privateIdFingerprint(teamRenterId + "/" + event.id) === "798254e7a16ca2e570d153604afd0200f66a47cc69e6b8f3bc5fa8486aac9644";
   const ownerAccepted = (event.attendees ?? []).some(guest => guest.responseStatus === 'accepted' && (guest.organizer === true || (config.owner?.email && normalizedEmail(guest.email) === normalizedEmail(config.owner?.email))));
   return {
     id: event.id,
     ...(teamRenterId ? { teamRenterId } : {}),
+    ...(rentalDeductionWaived ? { rentalDeductionWaived: true } : {}),
     ...(ownerAccepted ? { ownerAccepted: true } : {}),
     title,
     studioRoom: studioRoom(title, [parsed.calendar, event.location].filter(Boolean).join(" ")),

@@ -376,6 +376,7 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
                   <SelectContent position="popper">
                     <SelectItem value="all">All payments</SelectItem>
                     <SelectItem value="paid">Fully paid</SelectItem><SelectItem value="cancelled">Cancelled</SelectItem>
+                    <SelectItem value="team-rental">Team rentals</SelectItem>
                     <SelectItem value="deposit">Upcoming deposits</SelectItem>
                     <SelectItem value="review">Needs payment review</SelectItem>
                     <SelectItem value="pending">Payment pending</SelectItem>

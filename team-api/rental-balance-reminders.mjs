@@ -1,3 +1,4 @@
+import { usesTeamRate } from "../lib/team-rental-policy.mjs";
 import { TEAM } from "../lib/team-schedule.mjs";
 import { notificationTime, notificationText } from "./notification-content.mjs";
 import { rentalAlertTargetId } from "../lib/alert-target.mjs";
@@ -18,7 +19,7 @@ export function rentalBalanceCandidates(appointments, assignments, syncedAt, now
   const result = [];
   for (const original of appointments) {
     const start = Date.parse(original.start), end = Date.parse(original.end);
-    if (!isRental(original) || !(start < now && now >= end - leadMs && now < end) ||
+    if (!isRental(original) || usesTeamRate(original) || !(start < now && now >= end - leadMs && now < end) ||
         original.fullyPaid !== false || !Number.isSafeInteger(original.priceCents) || original.priceCents <= 0 ||
         !Number.isSafeInteger(original.paidOnlineCents) || original.paidOnlineCents < 0 ||
         original.paidOnlineCents >= original.priceCents) continue;

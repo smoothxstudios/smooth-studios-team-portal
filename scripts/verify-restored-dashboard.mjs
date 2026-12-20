@@ -32,7 +32,18 @@ const livePayroll = await payrollResponse.json();
 for (const payroll of [ownerPayload.payroll, livePayroll]) {
   verifyRentalDeductions(payroll, ownerPayload.rentals, ownerPayload.generatedAt);
 }
-console.log('Verified full-price rental deductions, the studio-date cutoff, and current pay balances in live and encrypted accounts.');
+console.log('Verified rental rates, booking credits and current balances in live and encrypted accounts.');
+const waiverCheck = releaseEvent.head_commit?.message?.match(/^Rental-Waiver-Check: ([a-f0-9]{64})$/m)?.[1];
+if (waiverCheck) {
+  const booking = ownerPayload.rentals.find(r => r.teamRenterId &&
+    createHash('sha256').update(r.teamRenterId + '/' + r.id).digest('hex') === waiverCheck);
+  if (!booking?.rentalDeductionWaived) throw new Error('Could not verify the selected rental waiver.');
+  for (const payroll of [ownerPayload.payroll, livePayroll]) {
+    if (payroll.rentalCharges.some(c => c.employeeId === booking.teamRenterId && c.rentalId === booking.id))
+      throw new Error('Check the waived rental for a previous deduction.');
+  }
+  console.log('Verified the waived rental has no payroll deduction in either account view.');
+}
 const effectiveConfig = { ...config, employees: resolveEmployees(config, settings, passwords) };
 effectiveConfig.employees = await readRentalPayRates(effectiveConfig, passwords.owner);
 const ratePeople = effectiveConfig.employees;

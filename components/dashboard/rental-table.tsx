@@ -1,4 +1,5 @@
 "use client";
+import { usesTeamRate } from "@/lib/team-rental-policy.mjs";
 import { VaultUploadLink } from "@/components/vault-upload-link";
 import { useClock } from "@/lib/use-clock";
 import { canUploadContent } from "@/lib/vault-upload.mjs";
@@ -42,6 +43,7 @@ export function StatusBadge({ state }: { state: AppointmentStatus }) {
     earned: "Earned",
     paid: "Paid out",
     awaiting: "Payment pending",
+    "team-rental": "Team rental",
     deposit: "Deposit paid",
     review: "Review balance",
     "customer-paid": "Customer paid",
@@ -64,6 +66,9 @@ export function PaymentAmount({ rental, showDetails }: { rental: Rental; showDet
   } else if (rental.stripePayment?.disputed) {
     detail = `${dollars(paidOnline, true)} received · dispute needs review`;
     tone = "review";
+  } else if (usesTeamRate(rental)) {
+    detail = rental.rentalDeductionWaived ? "Rental deduction waived" : "Handled in payroll · $0 due at studio";
+    tone = "paid";
   } else if (rental.paymentOverride === true && remaining > 0) {
     detail = paidOnline > 0 ? `${dollars(paidOnline, true)} online · payment confirmed` : "Payment confirmed manually";
     tone = "paid";

@@ -1,6 +1,23 @@
 {
-  "currentVersion": "2.64.0",
+  "currentVersion": "2.65.0",
   "releases": [
+    {
+      "id": "2026-12-20-team-rentals",
+      "version": "2.65.0",
+      "date": "2026-12-20",
+      "category": "Payouts",
+      "title": "Review team rental deductions",
+      "changes": [
+        "Payouts shows the rental price, team discount and payments already credited before you record pay.",
+        "Appointments identifies team rentals handled in payroll and skips balance reminders for those bookings."
+      ],
+      "employee": {
+        "title": "See your rental deductions",
+        "changes": [
+          "Open Rental deductions in Earnings to check the discount and any payment credited to your rental."
+        ]
+      }
+    },
     {
       "id": "2026-12-17-deposit-confirmations",
       "version": "2.64.0",
