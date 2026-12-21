@@ -77,7 +77,7 @@ export type StudioRulebook = {
 };
 
 export type Rental = {
-  cancelled?: boolean; cancellationReason?: string; teamRenterId?: string; rentalDeductionWaived?: boolean; ownerAccepted?: boolean;
+  cancelled?: boolean; cancelledForStaffing?: boolean; cancellationReason?: string; teamRenterId?: string; rentalDeductionWaived?: boolean; ownerAccepted?: boolean;
   calendarInvitations?: { employeeId: string; status: "accepted" | "tentative" | "needsAction" | "declined" }[];
   rentalDetails?: string;
   id: string;
@@ -103,7 +103,7 @@ export type Rental = {
   employeePayouts: Record<string, EmployeePayout>;
 };
 
-export type UnpricedAppointment = Pick<Rental, "id" | "title" | "customer" | "start" | "end" | "category" | "categoryId" | "assignedEmployeeIds" | "teamRenterId" | "ownerAccepted" | "cancelled"> & {
+export type UnpricedAppointment = Pick<Rental, "id" | "title" | "customer" | "start" | "end" | "category" | "categoryId" | "assignedEmployeeIds" | "teamRenterId" | "ownerAccepted" | "cancelled" | "cancelledForStaffing"> & {
   priceCents: null; fullyPaid: false; employeePayouts: Record<string, EmployeePayout>;
 };
 

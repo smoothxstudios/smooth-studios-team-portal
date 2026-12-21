@@ -174,7 +174,8 @@ test("upload directory includes other hosts and past appointments without expand
   const hosted=booking("theirs","Studio A Rental","15:00","16:00",{start:liveStart,end:liveEnd,acceptedEmployeeIds:["jordyn"]});
   const pending=booking("pending","Photoshoot","16:00","17:00",{calendarInvitations:[{employeeId:"amia",status:"needsAction"}]});
   const older={...hosted,id:"past",start:"2026-01-02T01:00:00Z",end:"2026-01-02T02:00:00Z"};
-  const appointments=[hosted,pending,older,{...older,id:"expired-offer",acceptedEmployeeIds:[]}];
+  const appointments=[hosted,pending,older,{...older,id:"expired-offer",acceptedEmployeeIds:[]},
+    {...older,id:"actual-cancellation",title:"Canceled: Studio A Rental"}];
   assert.equal((await f.call("sync","/sync/import",{generation,appointments})).status,200);
   assert.equal((await f.call("sync","/sync/commit",{generation,count:appointments.length,studioBusy:[]})).status,200);
   const endpoint="/content-appointments?day=";
@@ -188,7 +189,7 @@ test("upload directory includes other hosts and past appointments without expand
     assert.doesNotMatch(JSON.stringify(res.data),/5500|Private contact|amia|jordyn|calendarInvitations|priceCents/);
     assert.equal(res.data.appointments[0].customer,"Private Client");
     const past=await f.call(who,endpoint+"2026-01-01");
-    assert.deepEqual(past.data.appointments.map(a=>a.id),["past"]);
+    assert.deepEqual(past.data.appointments.map(a=>a.id).sort(),["expired-offer","past"]);
   }
   assert.deepEqual((await f.call("rayne","/schedule")).data.appointments,[]);
   // Calendar removes cancelled events in its next committed snapshot.

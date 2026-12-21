@@ -1,4 +1,5 @@
 "use client";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
@@ -14,9 +15,9 @@ const dateLabel = (day: string) => new Date(`${day}T12:00Z`).toLocaleDateString(
 const time = (value: string) => new Date(value).toLocaleTimeString("en-US", { timeZone: STUDIO_ZONE, hour: "numeric", minute: "2-digit" });
 const name = (id: string) => TEAM.find(person => person.id === id)?.name ?? id;
 
-export function OwnerScheduleDay({ day, today, entries, onDay, onEvent, onPickDate, summary, toolbar }: {
+export function OwnerScheduleDay({ day, today, now, entries, onDay, onEvent, onPickDate, summary, toolbar }: {
   onPickDate?: () => void; summary?: string; toolbar?: ReactNode;
-  day: string; today: string; entries: ScheduleEntry[]; onDay: (day: string) => void;
+  day: string; today: string; now: number; entries: ScheduleEntry[]; onDay: (day: string) => void;
   onEvent: (item: ScheduleEntry, day: string) => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
@@ -54,13 +55,16 @@ export function OwnerScheduleDay({ day, today, entries, onDay, onEvent, onPickDa
       const startsBefore = studioLocal(item.start).slice(0, 10) < date;
       const endsAfter = studioLocal(item.end).slice(0, 10) > date;
       const times = `${startsBefore ? "Continued · " : ""}${time(item.start)}–${time(item.end)}${endsAfter ? " · next day" : ""}`;
-      return <button type="button" className={`calendar-day-card ${item.kind}`} key={item.id} aria-label={`${heading}. ${times}. ${status}. Open details.`} onClick={() => onEvent(item, date)}>
+      return <div className="calendar-day-item" key={item.id}>
+        <button type="button" className={`calendar-day-card ${item.kind}`} aria-label={`${heading}. ${times}. ${status}. Open details.`} onClick={() => onEvent(item, date)}>
         <span className="calendar-day-card-top">{isWork && item.appointment ? <BookingTypeBadge booking={item.appointment} /> : <span className="calendar-day-kind">{isWork ? "Studio Tasks" : item.kind === "block" ? "Time Block" : "Wants to Work"}</span>}<span className={`calendar-day-status ${isWork ? item.status : item.kind}`}>{status === "Confirmed" ? <Check size={13} aria-hidden="true" /> : status === "Pending" ? <Clock3 size={13} aria-hidden="true" /> : null}{status}</span></span>
         <strong className="calendar-day-card-title">{heading}</strong>
         <span className="calendar-day-card-time">{times}</span>
         {isWork && item.customer && <span className="calendar-day-service">{item.title}</span>}
         {isWork && item.employeeIds.length > 0 && <span className="calendar-day-people">{item.employeeIds.map(name).join(", ")}</span>}
-      </button>;
+        </button>
+        {isWork && <AppointmentUpload booking={item.appointment} now={now} compact label={heading + " · " + times}/>}
+      </div>;
     })}</div>;
   }
 

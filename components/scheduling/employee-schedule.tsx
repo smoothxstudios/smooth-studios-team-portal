@@ -1,4 +1,5 @@
 "use client";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useClock } from "@/lib/use-clock";
 
@@ -55,9 +56,12 @@ export function EmployeeScheduleWeek({ schedule, userId, week, onWeek, onOpen }:
         {items.length === 0 ? <p className="employee-week-empty">No commitments</p> : <div className="employee-week-items">{items.map(item => {
           if (item.kind !== "work") return <div key={item.id} className="employee-week-entry employee-week-availability"><span className={`employee-work-status ${item.kind === "preference" ? "confirmed" : "muted"}`}>{item.kind === "preference" ? "Preferred" : "Unavailable"}</span><strong>{item.title}</strong><span>{item.allDay ? "Full day" : `${time(item.start)}–${time(item.end)}`}</span>{item.note && <small>{item.note}</small>}</div>;
           const status = workStatus(item, userId);
-          return <button key={item.id} className="employee-week-entry employee-week-booking" onClick={() => onOpen(item)} aria-label={`Open ${item.customer || item.title}, ${date(item.start)} at ${time(item.start)}`}>
+          return <div key={item.id} className="employee-week-item">
+            <button className="employee-week-entry employee-week-booking" onClick={() => onOpen(item)} aria-label={`Open ${item.customer || item.title}, ${date(item.start)} at ${time(item.start)}`}>
             {item.appointment && <BookingTypeBadge booking={item.appointment} />}<span className={`employee-work-status ${status.tone}`}>{status.label}</span><strong>{item.customer || item.title}</strong>{item.customer && <span className="employee-week-title">{item.title}</span>}<span>{time(item.start)}–{time(item.end)}</span>
-          </button>;
+            </button>
+            <AppointmentUpload booking={item.appointment} now={now} compact label={item.customer || item.title}/>
+          </div>;
         })}</div>}
       </section>;
     })}</div>

@@ -131,3 +131,17 @@
 .studio-calendar-sync { margin-top: 12px; }
 .studio-request-review { flex-wrap: wrap; justify-content: space-between; padding: 10px 0; }
 .studio-request-review > div { display: flex; gap: 6px; }
+
+/* Use real link text on phone and desktop. Keep the details and upload
+   actions separate so tapping Upload never opens the appointment sheet. */
+.app-button.vault-upload-compact[data-slot=button] {
+  font-size: 13px; gap: 6px; height: auto; max-width: 100%;
+}
+.upload-booking { flex-wrap: wrap; gap: 2px 10px; }
+.upload-booking > div { flex: 1 1 150px; min-width: 0; }
+.calendar-day-item > .vault-upload-compact, .studio-calendar-entry > .vault-upload-compact {
+  margin: -6px 0 6px;
+}
+.employee-week-item { min-width: 0; background: var(--background); border-radius: var(--app-field-radius); }
+.employee-week-item .vault-upload-compact { width: 100%; }
+.employee-week-item .vault-upload-compact span { white-space: normal; overflow-wrap: anywhere; }

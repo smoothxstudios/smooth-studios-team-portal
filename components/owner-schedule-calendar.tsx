@@ -110,7 +110,7 @@ export function OwnerScheduleCalendar({ selectedDay, view, days, today, now, ent
 }) {
   return <div className={`owner-full-calendar ${view}`}>
     {view === "week" && <MiniMonth selectedDay={selectedDay} today={today} entries={monthEntries} onDay={onDay} onNavigate={onNavigate} />}
-    <div className="calendar-main">{view !== "day" && <BookingTypeFilter compact value={bookingFilter} onChange={onBookingFilter} />}{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : view === "day" ? <OwnerScheduleDay onPickDate={onPickDate} summary={daySummary} toolbar={<BookingTypeFilter compact value={bookingFilter} onChange={onBookingFilter} />} day={selectedDay} today={today} entries={monthEntries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
+    <div className="calendar-main">{view !== "day" && <BookingTypeFilter compact value={bookingFilter} onChange={onBookingFilter} />}{view === "month" ? <MonthGrid days={days} selectedDay={selectedDay} today={today} entries={entries} onDay={onDay} onEvent={onEvent} /> : view === "day" ? <OwnerScheduleDay now={now} onPickDate={onPickDate} summary={daySummary} toolbar={<BookingTypeFilter compact value={bookingFilter} onChange={onBookingFilter} />} day={selectedDay} today={today} entries={monthEntries} onDay={onDay} onEvent={onEvent} /> : <TimeGrid days={days} today={today} now={now} entries={entries} onDay={onDay} onEvent={onEvent} />}
       {view !== "day" && !entries.length && <p className="calendar-grid-empty"><CalendarDays size={16} aria-hidden="true" />No matching events in these dates.</p>}
     </div>
   </div>;

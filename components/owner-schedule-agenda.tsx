@@ -1,4 +1,5 @@
 "use client";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 import { BookingTypeFilter, type BookingTypeSelection } from "@/components/booking-type-filter";
 import { matchesBookingType, scheduleBookingMatchesType } from "@/lib/booking-type.mjs";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
@@ -129,6 +130,7 @@ export function OwnerScheduleAgenda({ schedule, employeeId, onEmployeeChange, on
       <div className="agenda-work-actions">
         {item.appointment && <Button disabled={busy} variant={item.status === "unassigned" ? "default" : "outline"} onClick={() => assign(item.appointment!.id)}><Plus size={15} />{item.status === "unassigned" ? "Assign person" : "Add person"}</Button>}
         <Button variant="outline" onClick={() => onOpenWork(item)}>Open appointment</Button>
+        <AppointmentUpload booking={item.appointment} now={now} compact />
       </div>
     </article>;
   }

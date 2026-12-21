@@ -1,4 +1,5 @@
 "use client";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useMemo, type Dispatch, type SetStateAction } from "react";
 import { Bell, CalendarDays, Check, UserMinus, X } from "lucide-react";
@@ -14,8 +15,8 @@ import { unapprovedAssignmentConflicts } from "@/lib/assignment-conflict-review.
 import type { TeamAssignment, TeamSchedule } from "@/lib/team-api";
 import { date, time, money, future, personName, type ScheduleMutation, type ScheduleConfirmationChange } from "./shared";
 
-export function AssignmentOffer({ item, compact = false, onRemove, schedule, isHome, isOwner, home, busy, needsRefresh, confirm, setConfirm, error, setError, mutate, remindAssignment, setDetailId, onChecklist }: {
-  item: TeamAssignment; compact?: boolean; onRemove?: () => void; schedule: TeamSchedule | null;
+export function AssignmentOffer({ item, now, compact = false, onRemove, schedule, isHome, isOwner, home, busy, needsRefresh, confirm, setConfirm, error, setError, mutate, remindAssignment, setDetailId, onChecklist }: {
+  item: TeamAssignment; now: number; compact?: boolean; onRemove?: () => void; schedule: TeamSchedule | null;
   isHome: boolean; isOwner: boolean; home: boolean; busy: boolean; needsRefresh: boolean;
   confirm: ScheduleConfirmationChange | null; setConfirm: Dispatch<SetStateAction<ScheduleConfirmationChange | null>>;
   error: string; setError: (value: string) => void; mutate: ScheduleMutation;
@@ -45,6 +46,7 @@ export function AssignmentOffer({ item, compact = false, onRemove, schedule, isH
       {busyConflicts.length > 0 && <details className={`offer-conflict ${conflictApproved ? "is-approved" : "needs-review"}`}><summary>{conflictApproved ? "Time conflict approved by Smooth" : "Time conflict needs review"}</summary><p>{(conflictApproved ? busyConflicts : blockingConflicts).join("; ")}</p>{!conflictApproved && <p>{isOwner ? "Approve the overlap below." : "Ask Smooth to approve this overlap. This view updates automatically."}</p>}</details>}
       </div><div className="offer-response"><div className="schedule-actions">
         {isOwner && item.workType === "studio-task" && !item.completedAt && !future(item.end) && ["pending", "accepted"].includes(item.status) && <Button disabled={busy || needsRefresh} onClick={() => setConfirm({ path: `/assignments/${item.id}`, method: "POST", data: { action: "complete-task", confirmCompleted: true }, description: `Confirm ${personName(item.employeeId)} completed ${item.title} on ${date(item.start)}? This adds ${money(item.taskPay?.amountCents ?? 0)} to earnings. Record the payment separately.` })}>Complete &amp; Add Pay</Button>}
+        {!compact && <AppointmentUpload booking={appointment} now={now} compact/>}
         {!compact && item.appointmentId && <Button variant="outline" onClick={() => setDetailId(rentalAlertTargetId(item.appointmentId!))}>Details</Button>}
         {isOwner && item.status === "pending" && future(item.start) && <Button disabled={busy || needsRefresh} variant="outline" onClick={() => void remindAssignment(item)}><Bell size={16} />{busy ? "Sending…" : "Remind"}</Button>}
         {!compact && onChecklist && item.appointmentId && item.status === "accepted" && /studio.*rental|rental.*studio/i.test(item.title) && <Button variant="outline" onClick={() => setDetailId(rentalAlertTargetId(item.appointmentId!))}>Open rental & checklist</Button>}
