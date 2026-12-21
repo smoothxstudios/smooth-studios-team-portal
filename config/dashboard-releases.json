@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.66.1",
+  "currentVersion": "2.66.2",
   "releases": [
+    {
+      "id": "2026-12-21-acuity-pay-review",
+      "version": "2.66.2",
+      "date": "2026-12-21",
+      "category": "Payouts",
+      "title": "Explain Acuity and Stripe differences",
+      "changes": [
+        "Appointments shows refund amounts and net payments when a refund explains why Stripe shows less than Acuity.",
+        "Review payment identifies refunds before you confirm a balance. Duplicate references and other reversals remain flagged."
+      ]
+    },
     {
       "id": "2026-12-21-acuity-balances",
       "version": "2.66.1",

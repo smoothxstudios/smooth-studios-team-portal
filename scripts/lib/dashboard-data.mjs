@@ -218,19 +218,31 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
     byAcuityId.set(ref, ids);
   }
   const blockedAcuityTotals = new Set();
+  const reversedEventIds = new Set();
+  const fullyRefunded = new Map();
   for (const ids of byAcuityId.values()) {
     if (ids.size > 1) for (const id of ids) blockedAcuityTotals.add(id);
   }
   for (const charge of stripeCharges) {
     if (!charge?.id || !(charge.refundedCents > 0 || charge.disputed)) continue;
     const manual = candidatesById.get(configuredMatches[privateIdFingerprint(charge.id)]);
-    if (manual) blockedAcuityTotals.add(manual.id);
+    const linked = new Set();
+    if (manual) linked.add(manual.id);
     for (const [ref, ids] of byAcuityId) {
       if (charge.searchText?.includes(ref.toLowerCase())) {
-        for (const id of ids) blockedAcuityTotals.add(id);
+        for (const id of ids) linked.add(id);
       }
     }
+    for (const id of linked) reversedEventIds.add(id);
+    // A zero-net charge is excluded from the matcher's positive receipts.
+    // Keep its refund evidence only when it identifies one booking.
+    if (linked.size === 1 && charge.receivedCents === 0 && !charge.disputed &&
+        charge.capturedCents === charge.refundedCents && charge.refundedCents > 0) {
+      const [id] = linked;
+      fullyRefunded.set(id, (fullyRefunded.get(id) ?? 0) + charge.refundedCents);
+    }
   }
+  for (const id of reversedEventIds) blockedAcuityTotals.add(id);
   const charges = stripeCharges
     .filter((charge) => charge?.id && charge.receivedCents > 0)
     .sort((a, b) => new Date(a.created).getTime() - new Date(b.created).getTime());
@@ -301,7 +313,7 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
       disputed: charge.disputed,
     }));
 
-  return { paymentsByEventId, matchedChargeIds, unmatchedPayments, blockedAcuityTotals };
+  return { paymentsByEventId, matchedChargeIds, unmatchedPayments, blockedAcuityTotals, reversedEventIds, fullyRefunded };
 }
 
 function calendarBooking(event, config, portalRemovals = []) {
@@ -447,6 +459,19 @@ export function buildDashboardPayloads({ calendarEvents, config, ledger, overrid
     .filter(Boolean)
     .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
   for (const rental of rentals) {
+    if (!rental.fullyPaid && rental.paymentOverride === undefined && !rental.teamRenterId &&
+        rental.calendarPaidOnlineCents === rental.priceCents && rental.priceCents > 0) {
+      const stripe = rental.stripePayment;
+      const refunds = (stripe?.refundedCents ?? 0) + (reconciliation.fullyRefunded.get(rental.id) ?? 0);
+      if (stripe?.disputed) rental.acuityReview = "dispute";
+      else if (refunds > 0 && (stripe?.receivedCents ?? 0) + refunds === rental.priceCents) {
+        rental.acuityReview = "refund";
+        rental.acuityRefundCents = refunds;
+      } else if (reconciliation.reversedEventIds.has(rental.id) || stripe?.refundedCents > 0) {
+        rental.acuityReview = "reversal";
+      } else if (reconciliation.blockedAcuityTotals.has(rental.id)) rental.acuityReview = "duplicate";
+      else rental.acuityReview = "verify";
+    }
     for (const assignment of portalAssignments) {
       // Server export contains accepted offers only. The Calendar, never a
       // custom task or a client-supplied price, remains the payroll authority.
@@ -514,6 +539,8 @@ export function buildDashboardPayloads({ calendarEvents, config, ledger, overrid
         .filter((rental) => rental.assignedEmployeeIds.includes(employee.id) || rental.teamRenterId === employee.id)
         .map((rental) => {
           const employeeRental = { ...rental };
+          delete employeeRental.acuityReview;
+          delete employeeRental.acuityRefundCents;
           delete employeeRental.stripePayment;
           delete employeeRental.stripeMatchKey;
           delete employeeRental.calendarPaidOnlineCents;
@@ -528,6 +555,21 @@ export function buildDashboardPayloads({ calendarEvents, config, ledger, overrid
     }),
   );
   return { owner, ...employeePayloads };
+}
+
+// Only emit fixed diagnostic categories in public CI. The individual reasons,
+// monetary amounts and customer details belong in the encrypted owner view.
+export function balanceCheckSummary(rentals, now = Date.now()) {
+  const reasons = new Set(rentals.filter(r => !r.cancelled && r.assignedEmployeeIds.length &&
+    Date.parse(r.end) <= now && r.acuityReview).map(r => r.acuityReview));
+  const labels = [
+    ["refund", "Stripe refunds explain the full difference"],
+    ["reversal", "linked reversals require review"],
+    ["dispute", "disputed payments"],
+    ["duplicate", "duplicate references"],
+    ["verify", "unconfirmed totals"],
+  ];
+  return labels.filter(([key]) => reasons.has(key)).map(([,label])=>label).join(", ") || "no automatic holds";
 }
 
 export function encryptPayload(payload, password) {

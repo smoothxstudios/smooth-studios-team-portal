@@ -66,6 +66,15 @@ export function PaymentAmount({ rental, showDetails }: { rental: Rental; showDet
   } else if (rental.stripePayment?.disputed) {
     detail = `${dollars(paidOnline, true)} received · dispute needs review`;
     tone = "review";
+  } else if (rental.acuityReview === "refund" && rental.acuityRefundCents) {
+    detail = `Acuity shows ${dollars(rental.priceCents, true)} paid · Stripe refunded ${dollars(rental.acuityRefundCents, true)} · ${dollars(paidOnline, true)} net`;
+    tone = "review";
+  } else if (rental.acuityReview === "reversal") {
+    detail = "Acuity shows full payment. Check for a refund or dispute in Stripe.";
+    tone = "review";
+  } else if (rental.acuityReview === "duplicate") {
+    detail = "Several bookings share one Acuity reference. Check which booking was paid.";
+    tone = "review";
   } else if (rental.paymentNeedsReview) {
     detail = "Verify the booking and any refunds before counting payment";
     tone = "review";
