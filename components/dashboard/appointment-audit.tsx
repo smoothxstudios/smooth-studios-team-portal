@@ -63,7 +63,8 @@ export function AuditItem({ row, now, onOpen, onReview }: {
       <span className="audit-mini">Client price</span>
       {r.priceCents !== null && <PaymentAmount rental={r} showDetails/>}
       <span className="audit-tag" data-state={row.payment}>{customerLabels[row.payment]}</span>
-      {row.payment==="review" && r.priceCents!==null && !r.paymentNeedsReview && !r.stripePayment?.disputed && <p className="audit-warning">{row.splitPayment ? "Calendar shows full payment. " : ""}Check Acuity for cash or other payments.</p>}
+      {row.payment==="review" && r.priceCents!==null && !r.paymentNeedsReview && !r.stripePayment?.disputed && (!r.acuityReview || r.acuityReview==="verify") && <p className="audit-warning">{row.splitPayment ? "Calendar shows full payment. " : ""}Check Acuity for cash or other payments.</p>}
+      {r.priceCents!==null && r.acuityReview==="refund" && <p className="audit-warning">Check for a replacement payment before confirming this balance.</p>}
       {row.payment==="review" && r.priceCents!==null && !r.stripePayment?.disputed && <button onClick={()=>onReview(r.id)}>Review payment</button>}
     </div>
     <div className="audit-people">

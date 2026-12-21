@@ -132,3 +132,35 @@ test('manual payment decisions, disputes and refunded deposits cannot be overrid
   assert.equal(result.fullyPaid,false);
   assert.equal(result.paidOnlineCents,3000);
 });
+
+test('owner review explains a full-price Acuity booking reduced by a Stripe refund',async()=>{
+  const {balanceCheckSummary}=await import('../scripts/lib/dashboard-data.mjs');
+  const {owner,one}=build([booking],[{...charge,capturedCents:8000,refundedCents:5000}]);
+  const r=owner.rentals[0];
+  assert.equal(r.fullyPaid,false);
+  assert.equal(r.acuityReview,'refund');
+  assert.equal(one.rentals[0].acuityReview,undefined);
+  assert.equal(balanceCheckSummary([r]),'Stripe refunds explain the full difference');
+  assert.equal(balanceCheckSummary([{...r,cancelled:true},{...r,assignedEmployeeIds:[]}]),'no automatic holds');
+  const html=renderToStaticMarkup(createElement(PaymentAmount,{rental:r,showDetails:true}));
+  assert.match(html,/Stripe refunded \$50.00/);
+  assert.match(html,/\$30.00 net/);
+  const partial=build([booking],[{...charge,capturedCents:4500,refundedCents:1500}]).owner.rentals[0];
+  assert.equal(partial.acuityReview,'reversal');
+  assert.equal(build([booking],[{...charge,disputed:true}]).owner.rentals[0].acuityReview,'dispute');
+  assert.equal(build().owner.rentals[0].acuityReview,undefined);
+  assert.equal(build([booking,{...booking,id:'second'}]).owner.rentals[0].acuityReview,'duplicate');
+  assert.equal(balanceCheckSummary([{...r,acuityReview:'private raw data'}]),'no automatic holds');
+});
+
+test('a fully reversed second card payment explains a shortfall without counting the deposit twice',()=>{
+  const returned={...charge,id:'returned',receivedCents:0,capturedCents:5000,refundedCents:5000};
+  const {owner,one}=build([booking],[charge,returned]);
+  const r=owner.rentals[0];
+  assert.equal(r.acuityReview,'refund');
+  assert.equal(r.acuityRefundCents,5000);
+  assert.equal(r.paidOnlineCents,3000);
+  assert.equal(r.fullyPaid,false);
+  assert.equal(one.rentals[0].acuityRefundCents,undefined);
+  assert.equal(owner.stripeSummary.refundedCents,5000);
+});

@@ -95,6 +95,7 @@ export function PaymentOverrideForm({
               <div className="payment-override-summary">
                 <div><span>Price</span><strong>{dollars(selected.priceCents, true)}</strong></div>
                 <div><span>{selected.paymentSource === "acuity" ? "Acuity total" : selected.stripePayment ? "Stripe received" : "Calendar “Paid Online”"}</span><strong>{selected.paidOnlineCents === null ? "None" : dollars(selected.paidOnlineCents, true)}</strong></div>
+                {selected.acuityReview === "refund" && selected.acuityRefundCents && <div><span>Refunded by Stripe</span><strong>{dollars(selected.acuityRefundCents, true)}</strong></div>}
                 <div><span>Remaining</span><strong>{dollars(Math.max(selected.priceCents - (selected.paidOnlineCents ?? 0), 0), true)}</strong></div>
               </div>
             )}

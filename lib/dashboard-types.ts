@@ -97,6 +97,8 @@ export type Rental = {
   stripePayment?: StripePaymentMatch;
   paymentOverride?: boolean;
   paymentNeedsReview?: boolean;
+  acuityRefundCents?: number;
+  acuityReview?: "refund" | "reversal" | "dispute" | "duplicate" | "verify";
   assignedEmployeeIds: string[];
   employeePayouts: Record<string, EmployeePayout>;
 };

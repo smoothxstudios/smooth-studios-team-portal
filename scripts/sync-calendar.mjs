@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioCalendarHolds } from "./lib/studio-calendar.mjs";
-import { buildDashboardPayloads, calendarScheduleBookings, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
+import { balanceCheckSummary, buildDashboardPayloads, calendarScheduleBookings, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
 import { readTeamSettings, resolveEmployees, teamPasswords } from "./lib/team-settings.mjs";
 import { fetchStripeSnapshot } from "./lib/stripe-data.mjs";
 import { syncPayroll } from "./lib/payroll-sync.mjs";
@@ -133,6 +133,7 @@ if (teamEnabled) {
     ...(calendarAssignmentSync.status === "needs_access" ? { serviceAccountEmail: serviceAccount.client_email } : {}) };
   process.stdout.write(`Calendar assignment notes: ${calendarAssignmentSync.status}; ${calendarAssignmentSync.updated} updated; ${calendarAssignmentSync.failed} need attention.\n`);
 }
+console.log("Acuity balance checks on assigned work - " + balanceCheckSummary(payloads.owner.rentals));
 if (teamEnabled) await syncGuidelineQuiz(payloads.owner.rulebook, passwords.owner);
 if (teamEnabled) await syncPayroll(payloads, passwords.owner);
 // Credentials stay only in the owner's encrypted view for private handoff.
