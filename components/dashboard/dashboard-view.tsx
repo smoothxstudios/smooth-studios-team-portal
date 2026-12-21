@@ -32,13 +32,6 @@ import { TeamNotifications } from "@/components/team-notifications";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
-import {
 Sidebar,
 SidebarContent,
 SidebarFooter,
@@ -48,10 +41,10 @@ SidebarProvider
 } from "@/components/ui/sidebar";
 import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
 import { rentalAlertTargetId } from "@/lib/alert-target.mjs";
-import { APPOINTMENT_CATEGORIES } from "@/lib/appointment-categories.mjs";
+import { AppointmentAudit } from "./appointment-audit";
 import { creativeEarningDate,creativeEarnings } from "@/lib/creative-work.mjs";
 import type { PaymentFilter,ViewKey } from "@/lib/dashboard-presentation";
-import { appointmentCategory,customerPaymentState,dollars,formatDate,formatTime,paidEarnings,rentalState,unpaidEarnings } from "@/lib/dashboard-presentation";
+import { customerPaymentState,dollars,formatDate,formatTime,paidEarnings,rentalState,unpaidEarnings } from "@/lib/dashboard-presentation";
 import type {
 DashboardPayload,
 StudioGuideline
@@ -70,8 +63,7 @@ import {
 BarChart3,
 Bell,
 ChevronDown,
-LogOut,
-ReceiptText
+LogOut
 } from "lucide-react";
 import { useEffect,useMemo,useRef,useState } from "react";
 
@@ -151,6 +143,7 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
       if (window.location.hash === "#settings") setView("settings");
       if (window.location.hash === "#availability") setView("availability");
       if (window.location.hash === "#payouts") setView("payouts");
+      if (window.location.hash === "#appointments" && isOwner) setView("rentals");
       if (window.location.hash === "#creative-work") setView("creative");
       if (window.location.hash === "#event-planner" && isOwner) setView("planner");
       if (window.location.hash === "#scheduling") setView("scheduling");
@@ -161,7 +154,6 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
     window.addEventListener("hashchange", openSchedule);
     return () => window.removeEventListener("hashchange", openSchedule);
   }, []);
-  const [categoryFilter, setCategoryFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("all");
   const [paidThrough, setPaidThrough] = useState(() => studioLocal(Date.now()).slice(0, 10));
   const [payoutEmployee, setPayoutEmployee] = useState("rayne");
@@ -186,11 +178,6 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
       monthly: rental.monthly.map((month, index) => ({ ...month, paid: month.paid + work.monthly[index].paid, owed: month.owed + work.monthly[index].owed })) };
   }, [visibleRentals, employeeId, earningsYear, creative.items, account]);
   const earningsYears = [...new Set([currentYear, ...visibleRentals.map(rental => Number(studioLocal(rental.start).slice(0, 4))), ...creative.items.map(item => Number(studioLocal(creativeEarningDate(item)).slice(0, 4)))])].sort((a, b) => b - a);
-  const categoryOptions = useMemo(() => APPOINTMENT_CATEGORIES.filter((category) => visibleRentals.some((rental) => appointmentCategory(rental).id === category.id)), [visibleRentals]);
-  const filteredRentals = useMemo(() => visibleRentals.filter((rental) =>
-    (categoryFilter === "all" || appointmentCategory(rental).id === categoryFilter)
-    && (paymentFilter === "all" || customerPaymentState(rental) === paymentFilter),
-  ), [categoryFilter, paymentFilter, visibleRentals]);
   const reviewRentals = useMemo(() => rentals.filter((rental) => customerPaymentState(rental) === "review"), [rentals]);
   const upcoming = useMemo(() => [...visibleRentals].filter((rental) => rentalState(rental, employeeId) === "upcoming").reverse(), [employeeId, visibleRentals]);
   const stripeConnected = Boolean(payload.integrations?.stripe && payload.stripeSummary);
@@ -293,7 +280,6 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
     setStripeMatchOpen(true);
   };
   const reviewPayments = () => {
-    setCategoryFilter("all");
     setPaymentFilter("review");
     setView("rentals");
   };
@@ -358,34 +344,10 @@ export default function DashboardView({ payload, dark, setDark, onLogout, onRefr
             }} />
           )}
 
-          {view === "rentals" && isOwner && <article className="panel page-panel">
-            <div className="panel-heading page-heading">
-              <div><h2>All appointments</h2><p>{filteredRentals.length} appointment{filteredRentals.length === 1 ? "" : "s"}{categoryFilter !== "all" || paymentFilter !== "all" ? " match your filters" : " in your records"}</p></div>
-              {reviewRentals.length > 0 && <Button onClick={openPaymentOverride} size="sm" variant="outline"><ReceiptText size={15} /> Record payment received</Button>}
-            </div>
-            <div className="owner-appointment-filters">
-                <Select onValueChange={setCategoryFilter} value={categoryFilter}>
-                  <SelectTrigger aria-label="Filter appointments by category" className="category-select"><SelectValue placeholder="All categories" /></SelectTrigger>
-                  <SelectContent position="popper">
-                    <SelectItem value="all">All categories</SelectItem>
-                    {categoryOptions.map((category) => <SelectItem key={category.id} value={category.id}>{category.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Select onValueChange={(value) => setPaymentFilter(value as PaymentFilter)} value={paymentFilter}>
-                  <SelectTrigger aria-label="Filter appointments by payment status" className="category-select payment-select"><SelectValue placeholder="All payments" /></SelectTrigger>
-                  <SelectContent position="popper">
-                    <SelectItem value="all">All payments</SelectItem>
-                    <SelectItem value="paid">Fully paid</SelectItem><SelectItem value="cancelled">Cancelled</SelectItem>
-                    <SelectItem value="team-rental">Team rentals</SelectItem>
-                    <SelectItem value="deposit">Upcoming deposits</SelectItem>
-                    <SelectItem value="review">Needs payment review</SelectItem>
-                    <SelectItem value="pending">Payment pending</SelectItem>
-                  </SelectContent>
-                </Select>
-                {(categoryFilter !== "all" || paymentFilter !== "all") && <Button variant="ghost" onClick={() => { setCategoryFilter("all"); setPaymentFilter("all"); }}>Clear filters</Button>}
-            </div>
-            {filteredRentals.length ? <RentalTable onOpen={openAppointment} employeeId={employeeId} rentals={filteredRentals} /> : <EmptyState copy={categoryFilter === "all" && paymentFilter === "all" ? "Accepted appointments will appear after the next Calendar sync, scheduled every 5 minutes." : "No appointments match the selected filters."} title="No appointments found" />}
-          </article>}
+          {view === "rentals" && isOwner && <AppointmentAudit rentals={visibleRentals} unpriced={payload.unpricedAppointments}
+            employees={payload.employees} payroll={payroll.state} error={payroll.error} payment={paymentFilter} setPayment={setPaymentFilter}
+            onOpen={openAppointment} onPayment={reviewRentals.length ? openPaymentOverride : undefined}
+            onReview={id=>{setPaymentReviewRentalId(id); setPaymentOverrideOpen(true);}} />}
           {view === "team" && isOwner && <Tabs defaultValue="people" className="owner-team-tabs">
             <TabsList aria-label="Team sections"><TabsTrigger value="people">People</TabsTrigger><TabsTrigger value="engagement">Check-ins &amp; rewards</TabsTrigger></TabsList>
             <TabsContent value="people"><TeamPage token={schedulingToken} payroll={payroll.state} employees={payload.employees} rentals={rentals} creative={creative.items} onSetup={() => setTeamSetupOpen(true)} /></TabsContent>

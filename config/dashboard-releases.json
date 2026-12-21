@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.65.0",
+  "currentVersion": "2.66.0",
   "releases": [
+    {
+      "id": "2026-12-21-appointment-pay-review",
+      "version": "2.66.0",
+      "date": "2026-12-21",
+      "category": "Payouts",
+      "title": "Audit team pay by appointment",
+      "changes": [
+        "Appointments shows the assigned team, rates, earnings, payments already recorded and the balance for each booking.",
+        "Filter by person, pay status or work dates. Check partial payments and missing prices before recording pay."
+      ]
+    },
     {
       "id": "2026-12-20-team-rentals",
       "version": "2.65.0",

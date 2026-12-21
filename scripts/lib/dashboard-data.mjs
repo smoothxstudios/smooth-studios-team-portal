@@ -338,11 +338,11 @@ function calendarBooking(event, config, portalRemovals = []) {
 
 // Finance imports require a quoted price. The live schedule also includes
 // identifiable Acuity bookings for which Calendar omitted that field.
-export function calendarScheduleBookings(calendarEvents, pricedRentals, config) {
+export function calendarScheduleBookings(calendarEvents, pricedRentals, config, portalRemovals = []) {
   const appointments = new Map(pricedRentals.map(rental => [rental.id, rental]));
   for (const event of calendarEvents) {
     if (!event || appointments.has(event.id)) continue;
-    const booking = calendarBooking(event, config);
+    const booking = calendarBooking(event, config, portalRemovals);
     if (booking && booking.priceCents === null) appointments.set(booking.id, booking);
   }
   return [...appointments.values()];
@@ -425,8 +425,24 @@ export function buildDashboardPayloads({ calendarEvents, config, ledger, overrid
   };
   const dashboardEmployees = config.employees.map(employee => dashboardEmployee(employee, config));
 
+  // Include unpriced Acuity appointments for owner review only. Do not add
+  // fictitious zero-dollar rows to the finance, commission or payroll feeds.
+  const unpricedAppointments = calendarScheduleBookings(calendarEvents, rentals, config, portalRemovals).flatMap(booking => {
+    if (booking.priceCents !== null) return [];
+    const assigned = new Set(booking.assignedEmployeeIds);
+    for (const a of portalAssignments) {
+      if (a.appointmentId === booking.id && Date.parse(a.start) === Date.parse(booking.start) &&
+        Date.parse(a.end) === Date.parse(booking.end) && a.employeeId !== booking.teamRenterId &&
+        config.employees.some(e => e.id === a.employeeId)) assigned.add(a.employeeId);
+    }
+    const { id, title, customer, start, end, category, categoryId, ownerAccepted, teamRenterId } = booking;
+    return [withAppointmentLifecycle({ id, title, customer, start, end, category, categoryId, ownerAccepted, teamRenterId,
+      assignedEmployeeIds: [...assigned], priceCents: null, fullyPaid: false, employeePayouts: {} })];
+  });
+
   const owner = {
     ...common,
+    ...(unpricedAppointments.length ? { unpricedAppointments } : {}),
     role: "owner",
     user: { id: "owner", name: config.owner.name, accent: "#e10000" },
     employees: dashboardEmployees,

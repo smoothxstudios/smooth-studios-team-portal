@@ -28,7 +28,7 @@ export type CustomerPaymentState = "team-rental" | "cancelled" | "paid" | "depos
 
 export type AppointmentStatus = "team-rental" | RentalState | "customer-paid" | "upcoming-paid" | "deposit" | "review";
 
-export type PaymentFilter = "all" | CustomerPaymentState;
+export type PaymentFilter = "all" | "unpriced" | CustomerPaymentState;
 
 export function dollars(cents: number, exact = false) {
   return (exact ? MONEY_EXACT : MONEY).format(cents / 100);
