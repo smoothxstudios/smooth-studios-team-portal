@@ -9,6 +9,7 @@ import "./studio-switcher.css";
 // Shared controls override legacy styles; focused page styles follow.
 import "./design-system.css";
 import "./payouts.css";
+import "./appointment-audit.css";
 import "./employee-schedule.css";
 
 const siteBasePath = dashboardBasePath();

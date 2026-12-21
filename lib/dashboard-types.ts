@@ -100,14 +100,18 @@ export type Rental = {
   employeePayouts: Record<string, EmployeePayout>;
 };
 
+export type UnpricedAppointment = Pick<Rental, "id" | "title" | "customer" | "start" | "end" | "category" | "categoryId" | "assignedEmployeeIds" | "teamRenterId" | "ownerAccepted" | "cancelled"> & {
+  priceCents: null; fullyPaid: false; employeePayouts: Record<string, EmployeePayout>;
+};
+
 export type AdvanceBalance = { employeeId: string; totalCents: number; appliedCents: number; remainingCents: number };
 export type PayrollAccount = { employeeId:string; grossOwedCents:number; rentalBalanceCents:number; netCents:number; payableCents:number; carryForwardCents:number; reviewCount:number };
-export type PaymentReceipt = { depositDate?:string; depositConfirmedAt?:string; id:string; employeeId:string; through:string; recordedAt:string; method:string; note:string; grossCents:number; deductionCents:number; cashCents:number; remainingPayableCents:number; carryForwardCents:number };
+export type PaymentReceipt = { items?: {kind:string; sourceId:string; outstandingCents:number; deductionCents?:number; cashCents?:number}[]; depositDate?:string; depositConfirmedAt?:string; id:string; employeeId:string; through:string; recordedAt:string; method:string; note:string; grossCents:number; deductionCents:number; cashCents:number; remainingPayableCents:number; carryForwardCents:number };
 export type PayrollState = {
   accountRevision?: number;
   rentalPolicies?: { employeeId: string; startDate: string }[];
   accounts?: PayrollAccount[];
-  earnings?: {employeeId:string;kind:string;sourceId:string;outstandingCents:number}[];
+  earnings?: {employeeId:string;kind:string;sourceId:string;amountCents?:number;outstandingCents:number}[];
   rentalCharges?: {employeeId:string;rentalId:string;title:string;startAt?:string;earnedAt:string;priceCents:number;paidOnlineCents:number;amountCents:number;appliedCents:number;discountCents?:number;creditCents?:number;outstandingCents:number;needsReview:boolean}[];
   rentalPayments?: {employeeId:string;rentalId:string;recordedPaidAmountCents:number;rentalDeductionCents:number}[];
   paymentReceipts?: PaymentReceipt[];
@@ -144,6 +148,7 @@ export type DashboardPayload = {
   user: Employee | { id: "owner"; name: string; accent: string };
   employees: Employee[];
   rentals: Rental[];
+  unpricedAppointments?: UnpricedAppointment[];
   stripeSummary?: StripeSummary;
   unmatchedStripePayments?: UnmatchedStripePayment[];
   rulebook?: StudioRulebook;
