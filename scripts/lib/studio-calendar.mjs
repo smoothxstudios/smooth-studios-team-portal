@@ -1,3 +1,4 @@
+import { explicitlyCancelled } from '../../lib/appointment-lifecycle.mjs';
 import { studioRoom } from '../../lib/studio-calendar.mjs';
 import { bookingType } from '../../lib/booking-type.mjs';
 import { studioLocal, localInstant, addLocalDays } from '../../lib/team-schedule.mjs';
@@ -9,7 +10,7 @@ export function studioCalendarHolds(events, bookings, asOf) {
   const from = Date.parse(localInstant(day)), until = Date.parse(localInstant(addLocalDays(day, 367)));
   const records = [];
   for (const event of events) {
-    if (ids.has(event.id) || event.status === 'cancelled' || event.transparency === 'transparent' || event.eventType === 'workingLocation') continue;
+    if (ids.has(event.id) || explicitlyCancelled(event) || event.transparency === 'transparent' || event.eventType === 'workingLocation') continue;
     const instant = field => field?.dateTime || (field?.date ? localInstant(field.date + 'T00:00') : null);
     const start = instant(event.start), end = instant(event.end);
     if (!(Date.parse(end) > Date.parse(start)) || Date.parse(end) <= from || Date.parse(start) >= until) continue;

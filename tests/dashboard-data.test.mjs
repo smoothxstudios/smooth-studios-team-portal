@@ -495,3 +495,36 @@ test("a certificate booking without a price survives schedule sync without inven
   const updated = buildDashboardPayloads({ calendarEvents: [priced], config, ledger: { employees: {} }, overrides: {} });
   assert.deepEqual(calendarScheduleBookings([priced], updated.owner.rentals, config).map(r => [r.id, r.priceCents]), [[booking.id, 0]]);
 });
+
+test("a booking cancellation overrides full payment, manual confirmation, and every team acceptance", () => {
+  for (const change of [
+    { status: "cancelled" }, { status: "Canceled" }, { canceled: true }, { cancelled: true },
+    { summary: "CANCELLED: " + event.summary }, { summary: event.summary + " (Canceled)" },
+    { summary: "[Cancelled] " + event.summary }, { summary: event.summary + " - Cancelled" },
+  ]) {
+    const booking = { ...event, ...change };
+    const payloads = buildDashboardPayloads({ calendarEvents: [booking], config, ledger,
+      overrides: { events: { [event.id]: true } },
+      portalAssignments: [{ appointmentId: event.id, start: event.start.dateTime, end: event.end.dateTime, employeeId: 'rayne' }] });
+    assert.deepEqual(payloads.owner.rentals, []);
+    assert.deepEqual(payloads.akiva.rentals, []);
+    assert.deepEqual(payloads.rayne.rentals, []);
+    assert.deepEqual(calendarScheduleBookings([booking], [], config), []);
+  }
+  const active = { ...event, description: event.description + "\nPrevious session was canceled." };
+  assert.equal(normalizeCalendarEvent(active, config, ledger).fullyPaid, true);
+});
+
+test("a canceled deposit cannot fund an identical replacement booking, even after Calendar removes the original", () => {
+  const old = { ...event, status: "cancelled" };
+  const replacement = { ...event, id: "new", description: event.description.replace("1761525698", "1761525700").replace("Paid Online: $50.00","Paid Online: $0.00") };
+  const deposit = { id: "ch_old", receivedCents: 5000, capturedCents: 5000, netCents: 5000, feeCents: 0, refundedCents: 0,
+    created: "2026-08-27T16:00:00Z", customerEmail: "customer@example.invalid", searchText: "acuity appointment 1761525698" };
+  for (const events of [[old, replacement], [replacement]]) {
+    const result = reconcileStripePayments(events, [deposit]);
+    assert.deepEqual(result.paymentsByEventId, {});
+    assert.equal(result.unmatchedPayments.length, 1);
+    assert.equal(reconcileStripePayments(events, [{...deposit, searchText:"acuity appointment 1761525700"}]).paymentsByEventId.new.receivedCents,5000);
+  }
+  assert.deepEqual(reconcileStripePayments([old,replacement], [{...deposit, searchText:"reference 1761525698"}]).paymentsByEventId, {});
+});

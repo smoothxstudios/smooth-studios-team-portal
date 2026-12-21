@@ -1,3 +1,4 @@
+import { currentPayrollSources } from './payroll-sources.mjs';
 import { paymentAccounts, paymentRoute } from "./payroll-payments.mjs";
 import { TEAM } from "../lib/team-schedule.mjs";
 import { unbase64url } from "../lib/team-auth.mjs";
@@ -23,7 +24,7 @@ const allocateSql = `WITH credit AS (
   SELECT s.*, COALESCE(a.applied,0) AS applied,
     CASE WHEN s.kind = 'rental' AND a.applied > 0 THEN MAX(a.floor, s.recorded_paid - a.applied)
       ELSE s.recorded_paid END AS cash_paid
-  FROM payroll_sources s JOIN credit c ON c.employee_id = s.employee_id
+  FROM ${currentPayrollSources} s JOIN credit c ON c.employee_id = s.employee_id
   LEFT JOIN allocations a ON a.source_kind = s.kind AND a.source_id = s.id
 ), owing AS (
   SELECT *, MAX(0, amount_cents - cash_paid - applied) AS outstanding FROM sources

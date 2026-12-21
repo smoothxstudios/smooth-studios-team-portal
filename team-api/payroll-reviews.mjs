@@ -1,9 +1,10 @@
+import { currentPayrollSources } from './payroll-sources.mjs';
 // One predicate powers the badge and the private detail view. Reading a review
 // never reallocates credit, changes pay, or dismisses a discrepancy.
-export const advanceReviewQuery = `SELECT a.employee_id, p.source_kind, p.source_id,
+export const advanceReviewQuery = `SELECT a.employee_id, p.source_kind, p.source_id, s.id IS NULL AS missing_source,
   SUM(p.amount_cents) AS applied, MAX(p.cash_floor_cents) AS cash_floor, MIN(p.created_at) AS credited_at
   FROM payroll_advance_allocations p JOIN payroll_advances a ON a.id = p.advance_id
-  LEFT JOIN payroll_sources s ON s.employee_id = a.employee_id AND s.kind = p.source_kind AND s.id = p.source_id
+  LEFT JOIN ${currentPayrollSources} s ON s.employee_id = a.employee_id AND s.kind = p.source_kind AND s.id = p.source_id
   WHERE (? IS NULL OR a.employee_id = ?) GROUP BY a.employee_id, p.source_kind, p.source_id
   HAVING s.id IS NULL OR SUM(p.amount_cents) > s.amount_cents
     OR (p.source_kind = 'rental' AND SUM(p.amount_cents) + MAX(p.cash_floor_cents) > s.amount_cents)`;
@@ -23,9 +24,13 @@ export async function advanceReviewDetails(db) {
     const appointment = row.appointment ? JSON.parse(row.appointment) : null;
     const work = row.creative ? JSON.parse(row.creative) : null;
     const rental = row.source_kind === 'rental';
-    const amount = rental ? row.rental_amount : work && row.creative_employee === row.employee_id ? work.amountCents : null;
+    const stale = rental && row.eligible === 1 && row.missing_source;
+    const amount = stale ? null : rental ? row.rental_amount : work && row.creative_employee === row.employee_id ? work.amountCents : null;
     let code, reason, nextStep;
-    if (rental && row.rental_amount === null) {
+    if (stale) {
+      code = 'rental_missing'; reason = 'This earning no longer matches the current schedule.';
+      nextStep = 'Check whether the appointment was canceled or moved. The previous advance credit is still on file.';
+    } else if (rental && row.rental_amount === null) {
       code = 'rental_missing'; reason = 'This person’s earning is missing from the latest rental sync.';
       nextStep = appointment ? 'Check the rental’s assignment and response, then sync Calendar again.' : 'The rental is no longer in the current schedule. Use the saved reference to check its Calendar history before changing any pay.';
     } else if (!rental && !work) {

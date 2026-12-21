@@ -189,3 +189,36 @@ test('discounted team rental offsets earnings once through preview and receipt',
   assert.equal(state.accounts[0].rentalBalanceCents, 0);
   assert.equal((await f.call('owner', path)).data.deductionCents, 0);
 });
+
+test('a Calendar deletion invalidates a stale payout preview before payroll refresh and keeps separate work payable', async()=>{
+  const f=await setup();
+  const a={id:'shift',title:'Session',end:past,acceptedEmployeeIds:['rayne'],fullyPaid:true};
+  f.DB.sqlite.prepare("UPDATE team_state SET synced_at=? WHERE id=1").run(past);
+  f.DB.sqlite.prepare("INSERT INTO team_appointments(generation,id,data) VALUES ('',?,?)").run(a.id,JSON.stringify(a));
+  await sync(f,[earning(a.id,1500)]);
+  await manual(f,500);
+  const before=await preview(f);
+  assert.equal(before.grossCents,2000);
+  f.DB.sqlite.prepare("DELETE FROM team_appointments WHERE id=?").run(a.id);
+  assert.equal((await f.call('owner','/payroll/payments',input(before))).status,409);
+  const after=await preview(f);
+  assert.equal(after.grossCents,500);
+  assert.deepEqual(after.items.map(item=>item.kind),['creative']);
+  assert.equal((await f.call('rayne','/payroll')).data.accounts[0].payableCents,500);
+  assert.equal(paidAlerts(f).length,0);
+});
+
+test('a canceled appointment does not erase a receipt already recorded for completed work',async()=>{
+  const f=await setup();
+  const a={id:'session',title:'Session',end:past,acceptedEmployeeIds:['rayne'],fullyPaid:true};
+  f.DB.sqlite.prepare("UPDATE team_state SET synced_at=? WHERE id=1").run(past);
+  f.DB.sqlite.prepare("INSERT INTO team_appointments(generation,id,data) VALUES ('',?,?)").run(a.id,JSON.stringify(a));
+  await sync(f,[earning(a.id,1500)]);
+  const saved=await f.call('owner','/payroll/payments',input(await preview(f)));
+  assert.equal(saved.status,200);
+  f.DB.sqlite.prepare("DELETE FROM team_appointments WHERE id=?").run(a.id);
+  const state=(await f.call('rayne','/payroll')).data;
+  assert.equal(state.accounts[0].payableCents,0);
+  assert.equal(state.earnings.length,0);
+  assert.equal(state.paymentReceipts[0].id,saved.data.receipt.id);
+});

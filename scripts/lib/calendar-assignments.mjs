@@ -1,3 +1,4 @@
+import { explicitlyCancelled } from '../../lib/appointment-lifecycle.mjs';
 import { TEAM } from "../../lib/team-schedule.mjs";
 
 const begin = "[Smooth Studios rental team]";
@@ -47,7 +48,7 @@ export async function syncCalendarAssignmentNotes({ calendarId, accessToken, cal
   const eligible = new Set(rentals.filter(r => r.categoryId === "studio-rentals" || isRental(r.title)).map(r => r.id));
   const report = { status: "synced", updated: 0, failed: 0, checkedAt: new Date().toISOString() };
   for (const original of calendarEvents) {
-    if (original.status === "cancelled") continue;
+    if (explicitlyCancelled(original)) continue;
     const candidates = assignments.filter(a => a.appointmentId === original.id && teamIds.has(a.employeeId));
     const responses = employeeCalendarResponses(original, employees);
     if ((!eligible.has(original.id) || (!candidates.some(a => ["pending", "accepted"].includes(a.status)) && !responses.length)) && !original.description?.includes(begin)) continue;
@@ -86,7 +87,7 @@ export async function syncCalendarAssignmentNotes({ calendarId, accessToken, cal
         if ([404, 410].includes(latest.status)) { saved = true; break; }
         if (!latest.ok) throw new Error("Could not refresh the changed Calendar event.");
         event = await latest.json();
-        if (event.status === "cancelled") { saved = true; break; }
+        if (explicitlyCancelled(event)) { saved = true; break; }
       }
     } catch { /* Report a retry without printing Calendar descriptions or credentials. */ }
     if (!saved) report.failed++;
