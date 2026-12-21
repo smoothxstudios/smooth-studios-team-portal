@@ -4,7 +4,7 @@ import { BriefcaseBusiness, Building2, CalendarDays, Camera, ChevronLeft, Chevro
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { attachCalendarDaySwipe } from "@/lib/calendar-day-swipe.mjs";
-import { VaultUploadLink } from "@/components/vault-upload-link";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 import { requestDays, studioCalendarDay } from "@/lib/studio-calendar.mjs";
 import type { RentalWorkRequest, StudioCalendarData, StudioCalendarEntry, TeamSchedule } from "@/lib/team-api";
 import { addLocalDays, studioLocal } from "@/lib/team-schedule.mjs";
@@ -93,10 +93,10 @@ export function StudioCalendar({ calendar, busy, mutate }: {
               {available(item) ? <Button disabled={busy} aria-label={`Request rental in ${roomNames[item.room]} at ${time(item.start)}`}
                 onClick={() => void mutate("/rental-work-requests", { appointmentId: item.id, start: item.start, end: item.end })}>Request</Button>
                 : item.request && item.request !== "open" && <small className="studio-request-label">{requestLabels[item.request]}</small>}
-              {item.id && Date.parse(item.start) <= now && item.kind !== "shift" && item.kind !== "busy" &&
-                <VaultUploadLink compact appointmentId={item.id} start={item.start} label={`${roomNames[item.room]} at ${time(item.start)}`} />}
             </div>
           </div>
+          {item.kind !== "shift" && item.kind !== "busy" &&
+            <AppointmentUpload compact booking={item} now={now} label={`${roomNames[item.room]} at ${time(item.start)}`} />}
         </div>;
       })}
       <h4>Open time</h4>

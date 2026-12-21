@@ -26,7 +26,7 @@ export function UploadBookingPicker({ token }: { token: string }) {
     if (!open || !day || day > today) return;
     let active = true;
     teamRequest<{ appointments: Booking[] }>(token, "/content-appointments?day=" + encodeURIComponent(day))
-      .then(({ appointments }) => { if (active) { setBookings(appointments.filter(item => canUploadContent(item, Date.now(), true))); setFailed(false); } })
+      .then(({ appointments }) => { if (active) { setBookings(appointments.filter(item => canUploadContent(item, Date.now()))); setFailed(false); } })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [open, day, token, retry, refresh, today]);

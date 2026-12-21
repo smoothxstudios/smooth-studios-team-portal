@@ -37,7 +37,6 @@
 .audit-when { display:block; font-weight:550; font-size:12px; margin-bottom:4px; }
 .audit-extra { display:block; font-size:12px; font-weight:550; margin-top:4px; }
 .appointment-audit .audit-actions a.vault-upload-compact { display:inline-flex; align-items:center; width:auto; gap:5px; min-height:38px; color:var(--foreground); font-size:12px; }
-.appointment-audit .audit-actions a.vault-upload-compact::after { content:"Upload Content"; }
 .audit-actions { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; margin-top:5px; }
 .audit-renter,.audit-people,.audit-client,.audit-person,.audit-amount { display:grid; min-width:0; align-content:start; gap:4px; }
 .appointment-audit .audit-client .payment-amount { text-align:left; white-space:normal; display:grid; justify-items:start; gap:4px; }

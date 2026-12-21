@@ -1,6 +1,21 @@
 {
-  "currentVersion": "2.66.3",
+  "currentVersion": "2.66.4",
   "releases": [
+    {
+      "id": "2026-12-21-appointment-uploads",
+      "version": "2.66.4",
+      "date": "2026-12-21",
+      "category": "Scheduling",
+      "title": "Upload Content stays available after a booking ends",
+      "changes": [
+        "Find Upload Content on the Home action list, Schedule cards and Appointments once the booking starts.",
+        "Any team member can upload to a past booking even if nobody accepted the assignment. Uploading leaves pay and staffing unchanged. Canceled and removed bookings stay excluded."
+      ],
+      "employee": {
+        "title": "Upload clips for live and past appointments",
+        "changes": ["Tap Upload Content on a schedule card or find a team booking by date from Home or Schedule. You can upload after it ends, even if someone else worked it."]
+      }
+    },
     {
       "id": "2026-12-21-cancellations",
       "version": "2.66.3",

@@ -1,4 +1,6 @@
 "use client";
+import { AppointmentUpload } from "@/components/vault-upload-link";
+import { useClock } from "@/lib/use-clock";
 import { UploadBookingPicker } from "@/components/upload-booking-picker";
 import { AppointmentDetail } from "@/components/appointment-detail";
 import { OwnerDailyActions } from "@/components/dashboard/daily-actions";
@@ -29,6 +31,7 @@ import type { RentalWorkRequest } from "@/lib/team-api";
 import { EmployeeScheduleToolbar, EmployeeScheduleWeek } from "@/components/scheduling/employee-schedule";
 
 export function TeamSchedulingPage({ userId, isOwner, token, onSetup, calendarSync, home, pastContent, availabilityOnly = false, onAvailability, onChecklist, focusId, onCloseFocus, ownerHome, onPayment }: { ownerHome?: { onSchedule: () => void }; onPayment?: (id: string) => void; focusId?: string; onCloseFocus?: () => void; userId: string; isOwner: boolean; token: string; onSetup?: () => void; calendarSync?: DashboardPayload["calendarAssignmentSync"]; home?: EmployeeHomeOptions; pastContent?: ReactNode; availabilityOnly?: boolean; onAvailability?: () => void; onChecklist?: () => void }) {
+  const now = useClock();
   const isHome = Boolean(home || ownerHome);
   const [detailId, setDetailId] = useState<string | null>(null);
   const closeDetail = () => { setDetailId(null); onCloseFocus?.(); };
@@ -60,7 +63,7 @@ export function TeamSchedulingPage({ userId, isOwner, token, onSetup, calendarSy
   }
   const feedback = <>{message && <p role="status" className="schedule-success">{message}</p>}{error && <div role="alert" className="schedule-error"><p>{error}</p><Button disabled={busy} variant="outline" onClick={() => void refreshManually()}>Reload schedule</Button></div>}</>;
   function assignmentCard(item: TeamAssignment, compact = false, onRemove?: () => void) {
-    return <AssignmentOffer key={item.id} item={item} compact={compact} onRemove={onRemove} schedule={schedule}
+    return <AssignmentOffer key={item.id} now={now} item={item} compact={compact} onRemove={onRemove} schedule={schedule}
       isHome={isHome} isOwner={isOwner} home={Boolean(home)} busy={busy} needsRefresh={needsRefresh}
       confirm={confirm} setConfirm={setConfirm} error={error} setError={setError} mutate={mutate}
       remindAssignment={remindAssignment} setDetailId={setDetailId} onChecklist={onChecklist} />;
@@ -83,8 +86,10 @@ export function TeamSchedulingPage({ userId, isOwner, token, onSetup, calendarSy
     {ownerHome && <OwnerDailyActions schedule={schedule} loading={loading} onOpen={openWork} onSchedule={ownerHome.onSchedule} />}
     {home && <EmployeeHome userId={userId} schedule={schedule} loading={loading} options={home} onBlockTime={() => openBlockTime()} renderOffer={assignmentCard} onOpenRental={id => setDetailId(rentalAlertTargetId(id))} />}
     {!isHome && !availabilityOnly && !isOwner && <EmployeeScheduleToolbar view={scheduleTab} onView={setScheduleTab} onAvailability={onAvailability ?? (() => openBlockTime())} />}
-    {!availabilityOnly && token && (isHome || isOwner || scheduleTab !== "studio") && <UploadBookingPicker token={token} />}
-    {!isHome && !availabilityOnly && !isOwner && scheduleTab === "past" && <>{pastContent}<article className="schedule-panel"><h3>Past offers & responses</h3>{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).length ? <div className="schedule-history employee-past-offers">{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).slice(-50).reverse().map(a => <div key={a.id}><span>{date(a.start)} · {a.title}</span><span className="schedule-status">{a.status === "accepted" && a.ownerConfirmation ? "Confirmed by Smooth" : a.status}</span></div>)}</div> : <p className="schedule-empty">{loading ? "Loading past offers…" : "No past offers in this view."}</p>}</article></>}
+    {!availabilityOnly && token && <UploadBookingPicker token={token} />}
+    {!isHome && !availabilityOnly && !isOwner && scheduleTab === "past" && <>{pastContent}<article className="schedule-panel"><h3>Past offers & responses</h3>{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).length ? <div className="schedule-history employee-past-offers">{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).slice(-50).reverse().map(a => <div key={a.id}><span>{date(a.start)} · {a.title}</span><span className="schedule-status">{a.status === "accepted" && a.ownerConfirmation ? "Confirmed by Smooth" : a.status}</span>
+          <AppointmentUpload booking={schedule?.appointments.find(booking => booking.id === a.appointmentId && Date.parse(booking.start) === Date.parse(a.start))} now={now} compact/>
+        </div>)}</div> : <p className="schedule-empty">{loading ? "Loading past offers…" : "No past offers in this view."}</p>}</article></>}
     {!isHome && !availabilityOnly && !isOwner && scheduleTab === "studio" && schedule && (schedule.studioCalendar
       ? <StudioCalendar calendar={schedule.studioCalendar} busy={busy || needsRefresh} mutate={mutate} />
       : <p role="status" className="schedule-small">Waiting for the studio calendar to sync.</p>)}

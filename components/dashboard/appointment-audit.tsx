@@ -4,8 +4,7 @@ import { ChevronDown, ReceiptText, Search, SlidersHorizontal } from "lucide-reac
 import { AppSelect } from "@/components/ui/app-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { VaultUploadLink } from "@/components/vault-upload-link";
-import { canUploadContent } from "@/lib/vault-upload.mjs";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 import { useClock } from "@/lib/use-clock";
 import { appointmentAudit, filterAudit, allBookings, type PayLine, type AuditRow, type AuditFilters } from "@/lib/appointment-audit";
 import { dollars, formatDate, formatTime, type PaymentFilter } from "@/lib/dashboard-presentation";
@@ -57,7 +56,7 @@ export function AuditItem({ row, now, onOpen, onReview }: {
       <span>{r.title}</span>
       {row.extras && lines.some(l=>l.rate.includes("%")) && <span className="audit-extra">Commission uses the full booking price</span>}
       <div className="audit-actions"><button onClick={()=>onOpen(r.id)}>Open appointment</button>
-        {canUploadContent(r,now,true) && <VaultUploadLink appointmentId={r.id} start={r.start} compact/>}</div>
+        <AppointmentUpload booking={r} now={now} compact/></div>
     </div>
     <div className="audit-client">
       <span className="audit-mini">Client price</span>

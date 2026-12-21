@@ -1,6 +1,5 @@
 "use client";
-import { VaultUploadLink } from "@/components/vault-upload-link";
-import { canUploadContent } from "@/lib/vault-upload.mjs";
+import { AppointmentUpload } from "@/components/vault-upload-link";
 import { BookingTypeBadge } from "@/components/booking-type-badge";
 import { useId, useState, type ReactNode } from "react";
 import { useClock } from "@/lib/use-clock";
@@ -28,8 +27,7 @@ function HomeAgendaRow({ item, now, showDate = false, onOpen }: {
     <span className="home-agenda-description"><strong>{item.customer || item.title}</strong>{details && <small>{details}</small>}</span>
     <ChevronRight size={16} aria-hidden="true" />
   </button>
-    {item.appointment && canUploadContent(item.appointment, now) &&
-      <VaultUploadLink appointmentId={item.appointment.id} start={item.appointment.start} />}
+    <AppointmentUpload booking={item.appointment} now={now} />
   </>;
 }
 

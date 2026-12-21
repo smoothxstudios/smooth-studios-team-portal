@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import { CloudUpload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { vaultUploadUrl } from "@/lib/vault-upload.mjs";
+import { canUploadContent, vaultUploadUrl } from "@/lib/vault-upload.mjs";
+
+type UploadBooking = Parameters<typeof canUploadContent>[0];
+
+export function AppointmentUpload({ booking, now, label, compact = false }: {
+  booking: UploadBooking; now: number; label?: string; compact?: boolean;
+}) {
+  if (!booking?.id || !canUploadContent(booking, now)) return null;
+  return <VaultUploadLink appointmentId={booking.id} start={booking.start} label={label} compact={compact} />;
+}
 
 export function VaultUploadLink({ appointmentId, start, label, compact = false }: {
   appointmentId: string; start: string; label?: string; compact?: boolean;
@@ -19,12 +28,17 @@ export function VaultUploadLink({ appointmentId, start, label, compact = false }
     return () => { active = false; };
   }, [appointmentId, start]);
 
-  if (!target || target.id !== appointmentId || target.start !== start) return null;
+  const style = compact ? "vault-upload-compact" : "my-1 min-h-11 w-full";
+  if (!target || target.id !== appointmentId || target.start !== start) {
+    return <Button disabled aria-busy="true" className={style} variant={compact ? "ghost" : "secondary"}>
+      <CloudUpload size={18} aria-hidden="true" />Upload Content
+    </Button>;
+  }
   const title = target.url.includes("#upload=") ? "Upload Content" : "Open Content Vault";
-  return <Button asChild variant={compact ? "ghost" : "secondary"} className={compact ? "vault-upload-compact" : "my-1 min-h-11 w-full"}>
+  return <Button asChild variant={compact ? "ghost" : "secondary"} className={style}>
     <a aria-label={label ? title + " · " + label : title} title={title} href={target.url} target="_blank" rel="noopener noreferrer">
       <CloudUpload size={18} aria-hidden="true" />
-      {!compact && <span className="truncate">{title}{label && " · " + label}</span>}
+      <span className="truncate">{title}{!compact && label && " · " + label}</span>
     </a>
   </Button>;
 }
