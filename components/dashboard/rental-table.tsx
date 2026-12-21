@@ -66,11 +66,18 @@ export function PaymentAmount({ rental, showDetails }: { rental: Rental; showDet
   } else if (rental.stripePayment?.disputed) {
     detail = `${dollars(paidOnline, true)} received · dispute needs review`;
     tone = "review";
+  } else if (rental.paymentNeedsReview) {
+    detail = "Verify the booking and any refunds before counting payment";
+    tone = "review";
   } else if (usesTeamRate(rental)) {
     detail = rental.rentalDeductionWaived ? "Rental deduction waived" : "Handled in payroll · $0 due at studio";
     tone = "paid";
   } else if (rental.paymentOverride === true && remaining > 0) {
     detail = paidOnline > 0 ? `${dollars(paidOnline, true)} online · payment confirmed` : "Payment confirmed manually";
+    tone = "paid";
+  } else if (rental.paymentSource === "acuity") {
+    detail = `${dollars(paidOnline, true)} paid in Acuity`;
+    if (rental.stripePayment) detail += ` · Stripe matched ${dollars(rental.stripePayment.receivedCents, true)} of this total`;
     tone = "paid";
   } else if (tip > 0) {
     detail = `${dollars(paidOnline, true)} via ${source} · ${dollars(tip, true)} tip`;

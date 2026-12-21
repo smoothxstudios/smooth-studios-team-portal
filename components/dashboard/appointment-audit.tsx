@@ -14,7 +14,7 @@ import { PaymentAmount } from "./rental-table";
 
 const cash = (cents:number) => dollars(cents,true);
 const customerLabels: Record<string,string> = {
-  paid:"Client paid", review:"Review balance", deposit:"Deposit paid", pending:"Awaiting payment",
+  paid:"Client paid", acuity:"Paid in Acuity · Partial Stripe match", review:"Review balance", deposit:"Deposit paid", pending:"Awaiting payment",
   cancelled:"Cancelled", "team-rental":"Team rental", unpriced:"Price missing"
 };
 const staffLabels: Record<string,string> = {
@@ -63,7 +63,7 @@ export function AuditItem({ row, now, onOpen, onReview }: {
       <span className="audit-mini">Client price</span>
       {r.priceCents !== null && <PaymentAmount rental={r} showDetails/>}
       <span className="audit-tag" data-state={row.payment}>{customerLabels[row.payment]}</span>
-      {row.payment==="review" && r.priceCents!==null && !r.stripePayment?.disputed && <p className="audit-warning">{row.splitPayment ? "Calendar shows full payment. " : ""}Check Acuity for cash or other payments.</p>}
+      {row.payment==="review" && r.priceCents!==null && !r.paymentNeedsReview && !r.stripePayment?.disputed && <p className="audit-warning">{row.splitPayment ? "Calendar shows full payment. " : ""}Check Acuity for cash or other payments.</p>}
       {row.payment==="review" && r.priceCents!==null && !r.stripePayment?.disputed && <button onClick={()=>onReview(r.id)}>Review payment</button>}
     </div>
     <div className="audit-people">

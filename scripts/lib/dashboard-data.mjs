@@ -206,6 +206,31 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
   const matchedChargeIds = new Set();
   const candidatesById = new Map(candidates.map((candidate) => [privateIdFingerprint(candidate.id), candidate]));
   const configuredMatches = manualStripeMatches?.charges ?? manualStripeMatches ?? {};
+  // A repeated Acuity reference is not evidence for both events. Zero-net
+  // refunds never enter the positive charge matcher, but must still prevent a
+  // stale Acuity total from topping up a remaining Stripe deposit.
+  const byAcuityId = new Map();
+  for (const candidate of candidates) {
+    const ref = candidate.parsed.acuityId;
+    if (!ref) continue;
+    const ids = byAcuityId.get(ref) ?? new Set();
+    ids.add(candidate.id);
+    byAcuityId.set(ref, ids);
+  }
+  const blockedAcuityTotals = new Set();
+  for (const ids of byAcuityId.values()) {
+    if (ids.size > 1) for (const id of ids) blockedAcuityTotals.add(id);
+  }
+  for (const charge of stripeCharges) {
+    if (!charge?.id || !(charge.refundedCents > 0 || charge.disputed)) continue;
+    const manual = candidatesById.get(configuredMatches[privateIdFingerprint(charge.id)]);
+    if (manual) blockedAcuityTotals.add(manual.id);
+    for (const [ref, ids] of byAcuityId) {
+      if (charge.searchText?.includes(ref.toLowerCase())) {
+        for (const id of ids) blockedAcuityTotals.add(id);
+      }
+    }
+  }
   const charges = stripeCharges
     .filter((charge) => charge?.id && charge.receivedCents > 0)
     .sort((a, b) => new Date(a.created).getTime() - new Date(b.created).getTime());
@@ -276,7 +301,7 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
       disputed: charge.disputed,
     }));
 
-  return { paymentsByEventId, matchedChargeIds, unmatchedPayments };
+  return { paymentsByEventId, matchedChargeIds, unmatchedPayments, blockedAcuityTotals };
 }
 
 function calendarBooking(event, config, portalRemovals = []) {
@@ -348,21 +373,41 @@ export function calendarScheduleBookings(calendarEvents, pricedRentals, config, 
   return [...appointments.values()];
 }
 
-export function normalizeCalendarEvent(event, config, ledger, paymentOverrides = {}, stripePayment = null, portalRemovals = []) {
+// Acuity's “Paid Online” field is a cumulative booking total, including
+// manually recorded payments. It already includes the Stripe deposit.
+// Accept only an exact price match from a single unambiguous Acuity record.
+// A higher Stripe amount can still contain a tip and is left alone.
+function acuityConfirmsBalance(event, booking, stripePayment) {
+  if (!stripePayment || stripePayment.disputed || stripePayment.refundedCents > 0 ||
+      !(stripePayment.receivedCents > 0 && stripePayment.receivedCents < booking.priceCents) ||
+      booking.paidOnlineCents !== booking.priceCents || booking.teamRenterId ||
+      (event.status && event.status !== "confirmed")) return false;
+  const details = calendarDescriptionText(event.description);
+  const parsed = parseCalendarDescription(event.description);
+  if (!parsed.name || !parsed.calendar || !/^\d+$/.test(parsed.acuityId ?? "") || parsed.hasCertificate) return false;
+  return (details.match(/^\s*Paid Online\s*:/gim) ?? []).length === 1 &&
+    (details.match(/^\s*Price\s*:/gim) ?? []).length === 1 &&
+    (details.match(/\bAcuityID\s*=/gi) ?? []).length === 1;
+}
+
+export function normalizeCalendarEvent(event, config, ledger, paymentOverrides = {}, stripePayment = null, portalRemovals = [], blockAcuityTotal = false) {
   const booking = calendarBooking(event, config, portalRemovals);
   if (!booking || booking.priceCents === null) return null;
   const override = paymentOverrides[event.id];
-  const recordedPaymentCents = stripePayment?.receivedCents ?? booking.paidOnlineCents;
+  const useAcuity = !blockAcuityTotal && typeof override !== "boolean" &&
+    acuityConfirmsBalance(event, booking, stripePayment);
+  // No positive Stripe charge survives a full refund. Do not fall back to
+  // the unverified Calendar amount on a duplicate or a reversed payment.
+  const holdCalendar = blockAcuityTotal && !stripePayment && typeof override !== "boolean" && !booking.teamRenterId;
+  const recordedPaymentCents = holdCalendar ? null : useAcuity ? booking.paidOnlineCents
+    : stripePayment?.receivedCents ?? booking.paidOnlineCents;
   const paidAtLeastPrice = recordedPaymentCents !== null && recordedPaymentCents >= booking.priceCents;
   const fullyPaid = typeof override === "boolean" ? override : paidAtLeastPrice && !stripePayment?.disputed;
   const tipCents = recordedPaymentCents === null ? 0 : Math.max(recordedPaymentCents - booking.priceCents, 0);
-  const paymentSource = typeof override === "boolean"
-    ? "manual"
-    : stripePayment
-      ? "stripe"
-      : booking.paidOnlineCents !== null
-        ? "calendar"
-        : "none";
+  const paymentSource = typeof override === "boolean" ? "manual"
+    : useAcuity ? "acuity"
+    : stripePayment ? "stripe"
+    : recordedPaymentCents !== null ? "calendar" : "none";
 
   const employeePayouts = Object.fromEntries(
     config.employees.filter(employee => booking.assignedEmployeeIds.includes(employee.id) && employee.id !== booking.teamRenterId).map(employee => [
@@ -380,6 +425,7 @@ export function normalizeCalendarEvent(event, config, ledger, paymentOverrides =
     fullyPaid,
     paymentSource,
     ...(stripePayment ? { stripePayment } : {}),
+    ...(holdCalendar || (stripePayment?.disputed && !fullyPaid) ? { paymentNeedsReview: true } : {}),
     ...(typeof override === 'boolean' ? { paymentOverride: override } : {}),
     employeePayouts,
   };
@@ -396,6 +442,7 @@ export function buildDashboardPayloads({ calendarEvents, config, ledger, overrid
       overrides.events ?? {},
       reconciliation.paymentsByEventId[event.id] ?? null,
       portalRemovals,
+      reconciliation.blockedAcuityTotals.has(event.id),
     ))
     .filter(Boolean)
     .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
