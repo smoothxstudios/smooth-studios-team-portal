@@ -94,7 +94,8 @@ export function filterAudit(rows: AuditRow[], filter: AuditFilters) {
     const { r, day } = row;
     if ((filter.from && day < filter.from) || (filter.to && day > filter.to) ||
       (filter.category !== "all" && row.category.id !== filter.category) ||
-      (filter.payment !== "all" && row.payment !== filter.payment)) continue;
+      (filter.payment !== "all" && filter.payment !== "acuity" && row.payment !== filter.payment)) continue;
+    if (filter.payment === "acuity" && (r.priceCents === null || r.paymentSource !== "acuity" || row.cancelled)) continue;
     if (filter.pay === "extras" && !row.extras) continue;
     const allPay = filter.pay === "all" || filter.pay === "extras";
     const unassigned = !row.lines.length && !r.teamRenterId && !r.ownerAccepted;

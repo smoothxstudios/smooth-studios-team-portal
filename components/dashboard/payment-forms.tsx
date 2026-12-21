@@ -66,14 +66,14 @@ export function PaymentOverrideForm({
         ? "This confirms that the remaining balance was received by invoice, cash, or another method."
         : paidStatus === "false"
           ? "This records that the appointment is not fully paid."
-          : "This removes the manual decision and returns the appointment to its automatic Stripe or Calendar payment status.",
+          : "This removes the manual decision and returns the appointment to its automatic payment status from Acuity, Stripe or Calendar.",
       actionLabel: paidStatus === "true" ? "Confirm payment received" : paidStatus === "false" ? "Mark not fully paid" : "Clear manual status",
       inputs: { event_id: selected.id, paid_status: paidStatus },
       details: [
         { label: "Appointment", value: `${selected.customer} · ${selected.title}` },
         { label: "Date", value: `${formatDate(selected.start, true)} at ${formatTime(selected.start)}` },
         { label: "Price", value: dollars(selected.priceCents, true) },
-        { label: selected.paymentSource === "stripe" ? "Stripe received" : "Calendar “Paid Online”", value: recorded },
+        { label: selected.paymentSource === "acuity" ? "Acuity total" : selected.stripePayment ? "Stripe received" : "Calendar “Paid Online”", value: recorded },
         { label: "New status", value: statusLabels[paidStatus] },
       ],
     });
@@ -94,7 +94,7 @@ export function PaymentOverrideForm({
             {selected && (
               <div className="payment-override-summary">
                 <div><span>Price</span><strong>{dollars(selected.priceCents, true)}</strong></div>
-                <div><span>{selected.paymentSource === "stripe" ? "Stripe received" : "Calendar “Paid Online”"}</span><strong>{selected.paidOnlineCents === null ? "None" : dollars(selected.paidOnlineCents, true)}</strong></div>
+                <div><span>{selected.paymentSource === "acuity" ? "Acuity total" : selected.stripePayment ? "Stripe received" : "Calendar “Paid Online”"}</span><strong>{selected.paidOnlineCents === null ? "None" : dollars(selected.paidOnlineCents, true)}</strong></div>
                 <div><span>Remaining</span><strong>{dollars(Math.max(selected.priceCents - (selected.paidOnlineCents ?? 0), 0), true)}</strong></div>
               </div>
             )}

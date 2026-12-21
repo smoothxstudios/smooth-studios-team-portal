@@ -93,9 +93,10 @@ export type Rental = {
   calendarPaidOnlineCents?: number | null;
   tipCents?: number;
   fullyPaid: boolean;
-  paymentSource?: "stripe" | "calendar" | "manual" | "none";
+  paymentSource?: "stripe" | "acuity" | "calendar" | "manual" | "none";
   stripePayment?: StripePaymentMatch;
   paymentOverride?: boolean;
+  paymentNeedsReview?: boolean;
   assignedEmployeeIds: string[];
   employeePayouts: Record<string, EmployeePayout>;
 };

@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.66.0",
+  "currentVersion": "2.66.1",
   "releases": [
+    {
+      "id": "2026-12-21-acuity-balances",
+      "version": "2.66.1",
+      "date": "2026-12-21",
+      "category": "Payouts",
+      "title": "Recognize balances paid through Acuity",
+      "changes": [
+        "Acuity can confirm full payment when Stripe only shows a deposit. The dashboard counts the total once and updates eligible team earnings.",
+        "In Appointments, filter by client payment to compare Acuity totals with partial Stripe matches."
+      ]
+    },
     {
       "id": "2026-12-21-appointment-pay-review",
       "version": "2.66.0",
