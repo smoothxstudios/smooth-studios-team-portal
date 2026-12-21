@@ -82,3 +82,15 @@ test('only the owner can read reviews, mutation requests fail, and restored sour
   assert.equal((await read(f)).length, 0);
   assert.equal(f.DB.sqlite.prepare('SELECT amount_cents FROM payroll_advance_allocations').get().amount_cents, before);
 });
+
+test('an advance applied before a Calendar cancellation is preserved and flagged immediately',async t=>{
+  const f=await setup(t);
+  credit(f,'removed',1000);
+  rental(f,'removed',1500);
+  f.DB.sqlite.prepare('UPDATE team_state SET synced_at=? WHERE id=1').run(date);
+  const [item]=await read(f);
+  assert.equal(item.code,'rental_missing');
+  assert.equal(item.appliedCents,1000);
+  assert.equal(item.currentAmountCents,null);
+  assert.match(item.nextStep,/canceled or moved/);
+});

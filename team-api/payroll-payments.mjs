@@ -1,3 +1,4 @@
+import { currentPayrollSources } from './payroll-sources.mjs';
 import { TEAM, studioLocal, localInstant } from '../lib/team-schedule.mjs';
 import { appointmentCancelled } from '../lib/appointment-lifecycle.mjs';
 import { rentalDeductionDateEligible, rentalChargeTerms } from '../lib/team-rental-policy.mjs';
@@ -21,7 +22,7 @@ export async function paymentAccounts(db, user, now = Date.now()) {
   const employee = ['owner','sync'].includes(user) ? null : user;
   const revision = (await db.prepare('SELECT revision FROM payroll_account_revision WHERE id=1').first()).revision;
   const [sources, imported, settlements, allocations, calendar, offers, consumed, creative, receipts, policies] = await Promise.all([
-    rows(db, 'SELECT * FROM payroll_sources WHERE (? IS NULL OR employee_id=?) ORDER BY earned_at,kind,id', employee, employee),
+    rows(db, `SELECT * FROM ${currentPayrollSources} WHERE (? IS NULL OR employee_id=?) ORDER BY earned_at,kind,id`, employee, employee),
     rows(db, 'SELECT r.* FROM payroll_rental_earnings r JOIN payroll_state s ON s.generation=r.generation WHERE (? IS NULL OR r.employee_id=?)', employee, employee),
     rows(db, 'SELECT * FROM payroll_rental_settlements WHERE (? IS NULL OR employee_id=?)', employee, employee),
     rows(db, `SELECT a.employee_id,p.source_kind,p.source_id,SUM(p.amount_cents) AS amount,MAX(p.cash_floor_cents) AS floor

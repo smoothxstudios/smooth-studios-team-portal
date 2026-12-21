@@ -1,6 +1,21 @@
 {
-  "currentVersion": "2.66.2",
+  "currentVersion": "2.66.3",
   "releases": [
+    {
+      "id": "2026-12-21-cancellations",
+      "version": "2.66.3",
+      "date": "2026-12-21",
+      "category": "Payouts",
+      "title": "Exclude canceled appointments from team pay",
+      "changes": [
+        "Canceled appointments earn no team pay, even when the client paid or a team member accepted the job.",
+        "Payouts and advances stop counting removed bookings as soon as Calendar syncs. Saved payment receipts stay in history."
+      ],
+      "employee": {
+        "title": "Canceled appointments and earnings",
+        "changes": ["Canceled appointments no longer count toward earnings, even if the client paid a deposit."]
+      }
+    },
     {
       "id": "2026-12-21-acuity-pay-review",
       "version": "2.66.2",

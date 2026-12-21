@@ -1,5 +1,5 @@
 import { rentalPayAt } from "../../lib/rental-pay-rates.mjs";
-import { withAppointmentLifecycle } from "../../lib/appointment-lifecycle.mjs";
+import { explicitlyCancelled, withAppointmentLifecycle } from "../../lib/appointment-lifecycle.mjs";
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -189,7 +189,7 @@ function stripeCandidateScore(candidate, charge, assignments) {
 
 export function reconcileStripePayments(calendarEvents, stripeCharges = [], manualStripeMatches = {}) {
   const candidates = calendarEvents
-    .filter((event) => event?.status !== "cancelled" && event.start?.dateTime && event.end?.dateTime)
+    .filter((event) => event?.start?.dateTime && !explicitlyCancelled(event) && event.end?.dateTime)
     .map((event) => {
       const parsed = parseCalendarDescription(event.description);
       if (parsed.priceCents === null) return null;
@@ -216,6 +216,14 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
     const ids = byAcuityId.get(ref) ?? new Set();
     ids.add(candidate.id);
     byAcuityId.set(ref, ids);
+  }
+  // Keep a retained deposit on a canceled booking out of the customer-name
+  // fallback, even when a replacement has the same price, contact and time.
+  const cancelledRefs = new Set();
+  for (const event of calendarEvents) {
+    if (!event || !explicitlyCancelled(event)) continue;
+    const ref = parseCalendarDescription(event.description).acuityId;
+    if (ref && !byAcuityId.has(ref)) cancelledRefs.add(ref.toLowerCase());
   }
   const blockedAcuityTotals = new Set();
   const reversedEventIds = new Set();
@@ -268,6 +276,11 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
 
   for (const charge of charges) {
     if (matchedChargeIds.has(charge.id)) continue;
+    // Calendar can omit deleted events entirely. A labeled Acuity reference
+    // with no unique live match, or an orphaned manual link, needs review.
+    if (configuredMatches[privateIdFingerprint(charge.id)] ||
+        /\bacuity[\s_-]*(?:appointment[\s_-]*)?(?:id\b\s*)?[:=#-]?\s*\d{5,}\b/i.test(charge.searchText) ||
+        [...cancelledRefs].some(ref => charge.searchText.includes(ref))) continue;
     const scored = candidates
       .map((candidate) => ({ candidate, score: stripeCandidateScore(candidate, charge, assignments) }))
       .filter((item) => Number.isFinite(item.score))
@@ -317,7 +330,7 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
 }
 
 function calendarBooking(event, config, portalRemovals = []) {
-  if (!event || event.status === 'cancelled') return null;
+  if (!event || explicitlyCancelled(event)) return null;
   const start = event.start?.dateTime;
   const end = event.end?.dateTime;
   if (!(Date.parse(end) > Date.parse(start)) || Date.parse(end) < Date.parse(config.importStart)) return null;

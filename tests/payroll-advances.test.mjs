@@ -100,3 +100,13 @@ test('changed or missing source earnings preserve consumed credit and flag revie
   const changed=await sync(f,[]);assert.equal(balance(changed).appliedCents,3000);assert.equal(changed.reviewCount,1);
   const restored=await sync(f,[earning('a',5000)]);assert.equal(balance(restored).appliedCents,3000);assert.equal(restored.reviewCount,0);
 });
+
+test('new advances skip deleted appointments while the payroll snapshot still shows earnings',async()=>{
+  const f=await setup();
+  await sync(f,[earning('removed',1000)]);
+  f.DB.sqlite.prepare("UPDATE team_state SET synced_at=? WHERE id=1").run(new Date().toISOString());
+  const {state}=await advance(f,1000);
+  assert.equal(balance(state).appliedCents,0);
+  assert.equal(balance(state).remainingCents,1000);
+  assert.equal(credit(state,'removed'),undefined);
+});
