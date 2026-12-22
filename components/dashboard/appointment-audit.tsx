@@ -9,6 +9,7 @@ import { useClock } from "@/lib/use-clock";
 import { appointmentAudit, filterAudit, allBookings, type PayLine, type AuditRow, type AuditFilters } from "@/lib/appointment-audit";
 import { dollars, formatDate, formatTime, type PaymentFilter } from "@/lib/dashboard-presentation";
 import type { Employee, PayrollState, Rental, UnpricedAppointment } from "@/lib/dashboard-types";
+import { rentalChargeTerms, usesTeamRate } from "@/lib/team-rental-policy.mjs";
 import { PaymentAmount } from "./rental-table";
 
 const cash = (cents:number) => dollars(cents,true);
@@ -49,6 +50,7 @@ export function AuditItem({ row, now, onOpen, onReview }: {
   row: AuditRow; now:number; onOpen:(id:string)=>void; onReview:(id:string)=>void;
 }) {
   const { r, lines, personal } = row;
+  const terms = personal && !row.cancelled && usesTeamRate(r) && r.priceCents !== null ? rentalChargeTerms(r) : null;
   return <li className="audit-booking">
     <div className="audit-info">
       <span className="audit-when">{formatDate(r.start)} · {formatTime(r.start)}–{formatTime(r.end)}</span>
@@ -59,7 +61,7 @@ export function AuditItem({ row, now, onOpen, onReview }: {
         <AppointmentUpload booking={r} now={now} compact/></div>
     </div>
     <div className="audit-client">
-      <span className="audit-mini">Client price</span>
+      <span className="audit-mini">{terms ? "Regular price" : "Client price"}</span>
       {r.priceCents !== null && <PaymentAmount rental={r} showDetails/>}
       <span className="audit-tag" data-state={row.payment}>{customerLabels[row.payment]}</span>
       {row.payment==="review" && r.priceCents!==null && !r.paymentNeedsReview && !r.stripePayment?.disputed && (!r.acuityReview || r.acuityReview==="verify") && <p className="audit-warning">{row.splitPayment ? "Calendar shows full payment. " : ""}Check Acuity for cash or other payments.</p>}
@@ -71,6 +73,7 @@ export function AuditItem({ row, now, onOpen, onReview }: {
       {personal && <div className="audit-renter">
         <strong>{personal.name} · Personal rental</strong>
         <span>No commission for the renter</span>
+        {terms && r.priceCents !== null && !r.rentalDeductionWaived && <span>{cash(terms.discountCents)} discount{terms.creditCents > 0 && " · " + cash(terms.creditCents) + " paid"} · <b>{cash(terms.amountCents)} {row.future ? "estimated" : "deduction"}</b></span>}
         {personal.charge && <span>{cash(personal.charge.appliedCents)} deducted · {cash(personal.charge.outstandingCents)} left</span>}
         {personal.review && <p className="audit-warning">{personal.overlap ? "Possible "+cash(personal.overlap)+" overlap. Check online payments and certificates against the deduction." : "Review this deduction in Payouts."}</p>}
       </div>}

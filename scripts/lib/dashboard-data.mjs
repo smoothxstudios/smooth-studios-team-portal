@@ -13,7 +13,8 @@ import { MAX_GUIDELINES } from "../../lib/studio-guidelines.mjs";
 import { organizeGuideline } from "../../lib/guideline-content.mjs";
 import { studioRoom } from "../../lib/studio-calendar.mjs";
 import { CALENDAR_INVITATION_STATUSES } from "../../lib/calendar-invitations.mjs";
-import { rentalDeductionDateEligible } from "../../lib/team-rental-policy.mjs";
+import { personalRentalQuote } from "../../lib/personal-rentals.mjs";
+import { rentalDeductionDateEligible, TEAM_RATE_START } from "../../lib/team-rental-policy.mjs";
 
 const KDF_ITERATIONS = 310_000;
 const RULEBOOK_LIMITS = {
@@ -329,6 +330,64 @@ export function reconcileStripePayments(calendarEvents, stripeCharges = [], manu
   return { paymentsByEventId, matchedChargeIds, unmatchedPayments, blockedAcuityTotals, reversedEventIds, fullyRefunded };
 }
 
+// An Acuity checkout price can be zero or omitted. Restore the rate saved
+// by the owner only for a single confirmed, email-matched personal request.
+// Never infer payroll authorization from a certificate, display name or crew.
+function rentalProduct(title, start, end, room) {
+  const minutes = (Date.parse(end) - Date.parse(start)) / 60000;
+  const product = minutes === 30 ? 'Quick Studio Rental (Studio ' + room + ')' :
+    'Studio ' + room + ' Rental' + (minutes > 60 ? ' + Add Time' : '');
+  if (title === product || title === product + ' (Studio ' + room + ')') return personalRentalQuote(minutes);
+  return null;
+}
+
+export function matchPersonalRentals(events, config, requests) {
+  const matches = new Map();
+  if (!requests.length) return matches;
+  const candidates = new Map();
+  for (const event of events) {
+    if (!event?.id || explicitlyCancelled(event) || (event.status && event.status !== 'confirmed')) continue;
+    const start = event.start?.dateTime, end = event.end?.dateTime;
+    const title = summaryRentalType(event.summary);
+    if (!rentalProduct(title, start, end, 'A')) continue;
+    const parsed = parseCalendarDescription(event.description);
+    const details = calendarDescriptionText(event.description);
+    if (!parsed.email || !parsed.name || !parsed.calendar || !/^\d+$/.test(parsed.acuityId ?? '') ||
+        (details.match(/^\s*Email\s*:/gim) ?? []).length !== 1 || (details.match(/\bAcuityID\s*=/gi) ?? []).length !== 1 ||
+        studioRoom(title, parsed.calendar + ' ' + (event.location ?? '')) !== 'A') continue;
+    const people = config.employees.filter(e => employeeInvitationEmails(e).includes(normalizedEmail(parsed.email)));
+    if (people.length !== 1) continue;
+    const key = JSON.stringify([people[0].id, Date.parse(start), Date.parse(end)]);
+    const list = candidates.get(key) ?? [];
+    list.push({ id: event.id, parsed });
+    candidates.set(key, list);
+  }
+  for (const q of requests) {
+    const list = candidates.get(JSON.stringify([q.employeeId, Date.parse(q.start), Date.parse(q.end)]));
+    if (list?.length !== 1 || !Number.isSafeInteger(q.priceCents) || q.priceCents <= 0) continue;
+    const { id, parsed } = list[0];
+    if ((q.appointmentId && q.appointmentId !== id) || parsed.hasCertificate ||
+        (parsed.priceCents !== null && parsed.priceCents !== 0 && parsed.priceCents !== q.priceCents)) continue;
+    if (matches.has(id)) throw new Error("Multiple personal rental approvals match one booking. Review the schedule.");
+    matches.set(id, q);
+  }
+  return matches;
+}
+
+// Acuity exports the *net* price on older individual employee coupons.
+// Restore a known list price only for the corresponding exact discount.
+// A gift certificate, deposit or unrelated service cannot trigger this.
+function employeeCouponPrice(event, parsed, renter, title, start, end) {
+  if (!renter || !parsed.hasCertificate || !/^\d+$/.test(parsed.acuityId ?? '') ||
+      !rentalDeductionDateEligible(start, TEAM_RATE_START)) return null;
+  const codes = [...calendarDescriptionText(event.description).matchAll(/^\s*Certificate Code:[ \t]*(\S+)[ \t]*$/gim)];
+  if (codes.length !== 1 || codes[0][1].toLowerCase() !== renter.name.trim().toLowerCase()) return null;
+  const room = studioRoom(title, parsed.calendar ?? '');
+  if (!['A','B'].includes(room)) return null;
+  const quote = rentalProduct(title, start, end, room);
+  return quote && parsed.priceCents === quote.deductionCents ? quote.priceCents : null;
+}
+
 function calendarBooking(event, config, portalRemovals = []) {
   if (!event || explicitlyCancelled(event)) return null;
   const start = event.start?.dateTime;
@@ -358,7 +417,17 @@ function calendarBooking(event, config, portalRemovals = []) {
   const nameKey = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
   const renterMatches = emailMatches.length ? emailMatches : rentalDeductionDateEligible(start)
     ? config.employees.filter(employee => nameKey(customer) && nameKey(customer) === nameKey(employee.name)) : [];
-  const teamRenterId = /studio.*rental|rental.*studio/i.test(title) && renterMatches.length === 1 ? renterMatches[0].id : undefined;
+  // Limit the current policy to studio rental products. Other services can
+  // carry a room suffix, for example "Podcast Room Rental (Studio A)".
+  const studioRental = rentalDeductionDateEligible(start, TEAM_RATE_START)
+    ? /^(?:quick )?studio(?: [ab])? rental(?: \(studio [ab]\))?(?: \+ add time)*(?: \(studio [ab]\))?$/i.test(title)
+    : /studio.*rental|rental.*studio/i.test(title);
+  const teamRenterId = studioRental && renterMatches.length === 1 ? renterMatches[0].id : undefined;
+  const quote = config.personalRentalQuotes?.get(event.id);
+  const personalRental = quote && quote.employeeId === teamRenterId && emailMatches.length === 1 ? quote : null;
+  const priceCents = personalRental?.priceCents ??
+    employeeCouponPrice(event, parsed, teamRenterId && emailMatches.length === 1 ? emailMatches[0] : null, title, start, end) ??
+    parsed.priceCents;
   // One owner-approved exception. Scope it to the stable Calendar booking AND
   // roster identity so an import cannot undo it or waive somebody else's rent.
   const rentalDeductionWaived = teamRenterId &&
@@ -379,7 +448,8 @@ function calendarBooking(event, config, portalRemovals = []) {
     customer,
     start,
     end,
-    priceCents: parsed.priceCents,
+    ...(personalRental ? { personalRentalId: personalRental.id } : {}),
+    priceCents,
     paidOnlineCents: parsed.paidOnlineCents,
     assignedEmployeeIds: assignedEmployees.map(employee => employee.id),
     calendarInvitations,

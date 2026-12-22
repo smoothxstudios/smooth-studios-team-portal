@@ -5,11 +5,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioCalendarHolds } from "./lib/studio-calendar.mjs";
-import { balanceCheckSummary, buildDashboardPayloads, calendarScheduleBookings, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
+import { matchPersonalRentals, balanceCheckSummary, buildDashboardPayloads, calendarScheduleBookings, decryptPayload, writeEncryptedDashboards } from "./lib/dashboard-data.mjs";
 import { readTeamSettings, resolveEmployees, teamPasswords } from "./lib/team-settings.mjs";
 import { fetchStripeSnapshot } from "./lib/stripe-data.mjs";
 import { syncPayroll } from "./lib/payroll-sync.mjs";
-import { syncTeamSchedule } from "./lib/team-api.mjs";
+import { approvedPersonalRentals, syncTeamSchedule } from "./lib/team-api.mjs";
 import { syncCalendarAssignmentNotes } from "./lib/calendar-assignments.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -100,6 +100,7 @@ if (teamEnabled) config.employees = await syncRentalPayRates(config, passwords.o
 const accessToken = await googleAccessToken(serviceAccount, teamEnabled);
 const calendarReadAt = new Date().toISOString();
 const calendarEvents = await fetchCalendarEvents(calendarId, accessToken);
+if (teamEnabled) config.personalRentalQuotes = matchPersonalRentals(calendarEvents, config, await approvedPersonalRentals(passwords.owner));
 const stripeSecretKey = process.env.STRIPE_RESTRICTED_KEY?.trim();
 const stripeSnapshot = stripeSecretKey
   ? await fetchStripeSnapshot(stripeSecretKey, { importStart: config.importStart })

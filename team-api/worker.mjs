@@ -1,3 +1,4 @@
+import { approvedRentals, linkPersonalRentals, personalRentalRoute, personalRentalView } from "./personal-rentals.mjs";
 import { contentAppointments } from "./content-appointments.mjs";
 import { payrollReminderRoute, queuePayrollReminder } from "./payroll-reminders.mjs";
 import { canRemoveRentalStaff, rentalStaffRemovals } from "../lib/rental-staff.mjs";
@@ -152,7 +153,7 @@ async function route(request, env, ctx) {
   }
   if (request.method === "GET" && url.pathname === "/health") {
     const ready = Boolean(env.TEAM_TOKEN_HASHES && db && await db.prepare("SELECT id FROM team_state WHERE id = 1").first());
-    return { version: 1, ready, contentAppointmentsVersion: 1, studioCalendarVersion: 1, teamRosterVersion: 1, studioTasksVersion: 1, pushReady: Boolean(env.VAPID_JWK), identityVersion: 1, availabilityVersion: 1, engagementVersion: 5, notificationVersion: 4, creativeWorkVersion: 4, studioReferenceVersion: 1, payrollVersion: 1, paymentReceiptsVersion: 1, paymentNotificationsVersion: 1, depositConfirmationVersion: 1, teamRentalRateVersion: 1, studioQuizVersion: 2, rentalPayRatesVersion: 1, appointmentRateCorrectionsVersion: 1, alertsVersion: 3, calendarInvitationsVersion: 1, calendarDeliveryVersion: 1, calendarConnectionVersion: 2, appleCalendarVersion: 1, manualNoticesVersion: 1, reminderTemplatesVersion: 1, dashboardLayoutVersion: 1, eventPlannerVersion: 2, rentalStaffVersion: 1, rentalTimeVersion: 1, incrementalSyncVersion: 1, payrollReviewVersion: 1, manualPayVersion: 2, backgroundSyncVersion: 2, tempCheckVersion: 1, pushReceiptVersion: 2, rentalBalanceReminderVersion: 1, payrollReminderVersion: 1, backgroundSyncReady: Boolean(env.DASHBOARD_SYNC_TOKEN) };
+    return { version: 1, ready, contentAppointmentsVersion: 1, studioCalendarVersion: 1, personalRentalsVersion: 1, teamRosterVersion: 1, studioTasksVersion: 1, pushReady: Boolean(env.VAPID_JWK), identityVersion: 1, availabilityVersion: 1, engagementVersion: 5, notificationVersion: 4, creativeWorkVersion: 4, studioReferenceVersion: 1, payrollVersion: 1, paymentReceiptsVersion: 1, paymentNotificationsVersion: 1, depositConfirmationVersion: 1, teamRentalRateVersion: 1, studioQuizVersion: 2, rentalPayRatesVersion: 1, appointmentRateCorrectionsVersion: 1, alertsVersion: 3, calendarInvitationsVersion: 1, calendarDeliveryVersion: 1, calendarConnectionVersion: 2, appleCalendarVersion: 1, manualNoticesVersion: 1, reminderTemplatesVersion: 1, dashboardLayoutVersion: 1, eventPlannerVersion: 2, rentalStaffVersion: 1, rentalTimeVersion: 1, incrementalSyncVersion: 1, payrollReviewVersion: 1, manualPayVersion: 2, backgroundSyncVersion: 2, tempCheckVersion: 1, pushReceiptVersion: 2, rentalBalanceReminderVersion: 1, payrollReminderVersion: 1, backgroundSyncReady: Boolean(env.DASHBOARD_SYNC_TOKEN) };
   }
   const user = await authenticate(request, env);
   if (url.pathname.startsWith("/sync/")) syncOnly(user);
@@ -256,6 +257,14 @@ async function route(request, env, ctx) {
     return { appointments: contentAppointments(await snapshot(db), day) };
   }
 
+  if (request.method === "GET" && url.pathname === "/sync/personal-rentals") {
+    return { quotes: await approvedRentals(db) };
+  }
+  if (request.method === "POST" && url.pathname === "/personal-rentals") {
+    const result = await personalRentalRoute({ db, snapshot: await snapshot(db), user, input: await body(request), commit, fail, expectedRevision });
+    ctx.waitUntil(flushAlerts(env));
+    return result;
+  }
   if (request.method === "GET" && url.pathname === "/schedule") {
     const s = await snapshot(db), isOwner = user === "owner";
     const assignments = await calendarAssignments(db, s, user);
@@ -267,6 +276,7 @@ async function route(request, env, ctx) {
       ...(isOwner ? { inactiveEmployeeIds: (await readTeamRoster(db)).filter(person => !person.active).map(person => person.id) } : {}),
       ...(isOwner ? { activeEmployeeIds: Object.keys(JSON.parse(env.TEAM_TOKEN_HASHES)).filter(id => id !== "owner" && id !== "sync") } : {}),
       ...await sharedStudioSchedule(db, s, user),
+      personalRentals: await personalRentalView(db, s, user),
       appointments: visibleAppointments(s, assignments, user),
       blocks: s.blocks.filter(b => isOwner || b.userId === user), assignments,
       devices: Object.fromEntries(devices.filter(d => isOwner || d.user_id === user).map(d => [d.user_id, d.count])),
@@ -360,6 +370,7 @@ async function route(request, env, ctx) {
         start: new Date(a.start).toISOString(), end: new Date(a.end).toISOString(), priceCents: a.priceCents,
         fullyPaid: a.fullyPaid, paidOnlineCents: a.paidOnlineCents, rentalDeductionWaived: a.rentalDeductionWaived,
         ...(a.teamRenterId ? { teamRenterId: person(a.teamRenterId, true) } : {}),
+        ...(a.personalRentalId ? { personalRentalId: text(a.personalRentalId, 80) } : {}),
         ...(a.ownerAccepted === true ? { ownerAccepted: true } : {}),
         rentalDetails: text(a.rentalDetails ?? "", 8000, false),
         acceptedEmployeeIds: [...new Set(a.acceptedEmployeeIds.map(p => person(p, true)))],
@@ -394,6 +405,7 @@ async function route(request, env, ctx) {
       next = verified.records; syncStats = verified.stats;
     }
     if (!Number.isInteger(input.count) || next.length !== input.count) fail(409, "The calendar import is incomplete.");
+    const links = await linkPersonalRentals(db, next, fail);
     const changes = [], notifications = [], corrections = [], now = Date.now();
     const queuedIds = new Set((await db.prepare("SELECT assignment_id FROM calendar_assignment_outbox").all()).results.map(row => row.assignment_id));
     const appointmentsById = new Map(next.map(a => [a.id, a]));
@@ -445,6 +457,8 @@ async function route(request, env, ctx) {
       ...changes.filter(assignment => queuedIds.has(assignment.id)).map(assignment => importedTimeChange(assignment)
         ? calendarTimeImportStatement(db, assignment, appointmentsById.get(assignment.appointmentId), mutation)
         : calendarQueueStatement(db, assignment, mutation)),
+      ...links.map(link => db.prepare(`UPDATE personal_rentals SET appointment_id = ? WHERE id = ? AND ${guard}`)
+        .bind(link.appointmentId, link.id, mutation)),
       ...corrections.map(alert => db.prepare(`UPDATE team_inbox SET title = ?, body = ? WHERE id = ? AND ${guard}`)
         .bind(alert.title, alert.body, alert.id, mutation)),
       db.prepare(`DELETE FROM team_notification_events WHERE id IN (SELECT value FROM json_each(?)) AND ${guard}`)

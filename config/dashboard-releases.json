@@ -1,6 +1,21 @@
 {
-  "currentVersion": "2.66.4",
+  "currentVersion": "2.67.0",
   "releases": [
+    {
+      "id": "2026-12-22-personal-studio-rentals",
+      "version": "2.67.0",
+      "date": "2026-12-22",
+      "category": "Payouts",
+      "title": "Review personal rental requests in Team Schedule",
+      "changes": [
+        "Review the date, time and deduction before approving a personal studio rental. Finish the reservation in Acuity.",
+        "Matched bookings keep the regular price even when checkout is free. The dashboard applies the discount once and credits payments already received."
+      ],
+      "employee": {
+        "title": "Request a personal rental from Schedule",
+        "changes": ["Open Rent Studio A to see available times and the paycheck deduction before requesting. Wait for Acuity to confirm your time."]
+      }
+    },
     {
       "id": "2026-12-21-appointment-uploads",
       "version": "2.66.4",
