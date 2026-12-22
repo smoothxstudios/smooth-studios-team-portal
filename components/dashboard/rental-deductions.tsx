@@ -31,7 +31,7 @@ export function RentalDeductions({ charges, employees, rentals, isOwner, policie
   return <details className="panel rental-deductions">
     <summary><h2>Rental deductions</h2><span className="rental-deductions-count">{eligible.length}</span><ChevronDown size={18} aria-hidden="true" /></summary>
     <div className="rental-deductions-content">
-      <p>For rentals starting Dec 20, 2026 or later, we subtract {dollars(TEAM_RATE_DISCOUNT_CENTS)} from the rental price and credit any payment already made. Earlier eligible rentals keep their original rate.</p>
+      <p>For rentals from Dec 20, 2026, we subtract {dollars(TEAM_RATE_DISCOUNT_CENTS)} once from the regular price, then credit money already paid. A $0 checkout through Rent Studio A leaves the discounted rental due from pay after it ends.</p>
       <ul>{eligible.map(charge => <li key={`${charge.employeeId}:${charge.rentalId}`}>
         <div className="rental-deduction-description">
           <strong>{isOwner ? `${employees.find(person => person.id === charge.employeeId)?.name ?? charge.employeeId} · ` : ""}{charge.title}</strong>

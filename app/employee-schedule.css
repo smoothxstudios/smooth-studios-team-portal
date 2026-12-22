@@ -145,3 +145,22 @@
 .employee-week-item { min-width: 0; background: var(--background); border-radius: var(--app-field-radius); }
 .employee-week-item .vault-upload-compact { width: 100%; }
 .employee-week-item .vault-upload-compact span { white-space: normal; overflow-wrap: anywhere; }
+
+.panel.personal-rentals, .schedule-panel.personal-rentals { padding: 0 16px; min-width: 0; }
+.schedule-panel.personal-rentals { padding-block: 16px; }
+.personal-rentals summary, .personal-rental-row > div, .personal-rental-form dl > div {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between;
+}
+.personal-rentals summary { cursor: pointer; list-style: none; min-height: 48px; font-weight: 600; font-size: 15px; justify-content: flex-start; }
+.personal-rentals summary::-webkit-details-marker { display: none; }
+.personal-rentals summary svg:last-child { margin-left: auto; }
+.personal-rentals[open] summary svg:last-child { transform: rotate(180deg); }
+.personal-rental-row, .personal-rental-form { padding-block: 14px; border-top: 1px solid var(--border); display: grid; gap: 10px; min-width: 0; }
+.personal-rentals p, .personal-rental-row span { font-size: 14px; color: var(--muted-foreground); line-height: 1.45; overflow-wrap: anywhere; }
+.personal-rentals p strong, .personal-rentals p b { color: var(--foreground); }
+.personal-rental-fields { display: grid; gap: 10px; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); }
+.personal-rental-form label { display: grid; min-width: 0; gap: 4px; font-size: 14px; font-weight: 600; }
+.personal-rental-form input, .personal-rental-form select { width: 100%; min-width: 0; min-height: 44px; border-radius: var(--app-field-radius); background: var(--secondary); color: var(--foreground); font-size: 16px; font-weight: 400; padding: 6px 9px; }
+.personal-rental-form dl { display: grid; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.personal-rental-form dl > div:last-child { border-top: 1px solid var(--border); padding-top: 8px; font-size: 16px; font-weight: 650; }
+@media (max-width: 375px) { .personal-rental-fields { grid-template-columns: minmax(0,1fr); } }

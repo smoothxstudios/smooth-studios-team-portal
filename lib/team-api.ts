@@ -16,13 +16,15 @@ export type StudioCalendarEntry = {
 };
 export type StudioCalendarData = { today: string; lastDay: string; syncedAt: string | null; complete: boolean; bookings: StudioCalendarEntry[] };
 export type RentalWorkRequest = { appointmentId: string; employeeId: string; start: string; end: string };
-export type TeamSchedule = { studioCalendar?: StudioCalendarData; rentalWorkRequests?: RentalWorkRequest[]; inactiveEmployeeIds?: string[]; activeEmployeeIds?: string[]; revision: number; syncedAt: string | null; appointments: TeamAppointment[]; blocks: TimeBlock[]; workPreferences?: WorkPreference[]; availabilityVersion?: number; assignments: TeamAssignment[]; devices: Record<string, number>; pushPublicKey: string | null };
+export type PersonalRental = { id: string; start: string; end: string; employeeId: string; priceCents: number; email?: string; active?: boolean;
+  status: "pending" | "approved" | "booked" | "changed" | "declined" };
+export type TeamSchedule = { personalRentals?: { canRent: boolean; requests: PersonalRental[] }; studioCalendar?: StudioCalendarData; rentalWorkRequests?: RentalWorkRequest[]; inactiveEmployeeIds?: string[]; activeEmployeeIds?: string[]; revision: number; syncedAt: string | null; appointments: TeamAppointment[]; blocks: TimeBlock[]; workPreferences?: WorkPreference[]; availabilityVersion?: number; assignments: TeamAssignment[]; devices: Record<string, number>; pushPublicKey: string | null };
 export type PushTestResult = { accepted: boolean; expired: boolean; status: number; provider: string; message: string };
 export type GuidelineQuestionRequest = { id: string; askedBy: string; question: string; status: "open" | "answered" | "dismissed"; createdAt: string };
 
 async function performTeamRequest<T>(token: string, path: string, data?: unknown, method?: string): Promise<T> {
   const actionMethod = method ?? (data === undefined ? "GET" : "POST");
-  const visibleWrite = typeof window !== "undefined" && actionMethod !== "GET" && /^\/(assignments|rental-work-requests|rental-staff|rental-checklists|blocks|work-preferences|creative-work|event-planner|dashboard-layout|studio-reference|rental-pay-rates|team-roster|engagement\/(rewards|reset)|notifications\/send)(\/|$)/.test(path);
+  const visibleWrite = typeof window !== "undefined" && actionMethod !== "GET" && /^\/(assignments|personal-rentals|rental-work-requests|rental-staff|rental-checklists|blocks|work-preferences|creative-work|event-planner|dashboard-layout|studio-reference|rental-pay-rates|team-roster|engagement\/(rewards|reset)|notifications\/send)(\/|$)/.test(path);
   const actionId = visibleWrite ? crypto.randomUUID() : "";
   const feedback = (phase: string) => { if (visibleWrite) window.dispatchEvent(new CustomEvent("smooth-action-feedback", { detail: { id: actionId, phase } })); };
   feedback("saving");

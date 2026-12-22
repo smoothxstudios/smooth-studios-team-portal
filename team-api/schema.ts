@@ -247,3 +247,17 @@ export const payrollReminderSettings = sqliteTable("payroll_reminder_settings", 
 export const payrollReminderReceipts = sqliteTable("payroll_reminder_receipts", {
   nominal: text("nominal").primaryKey(), payload: text("payload").notNull(), dueAt: integer("due_at").notNull(),
 });
+
+export const personalRentals = sqliteTable("personal_rentals", {
+  id: text("id").primaryKey(),
+  employeeId: text("employee_id").notNull(),
+  start: text("start").notNull(),
+  end: text("end").notNull(),
+  priceCents: integer("price_cents").notNull(),
+  status: text("status").notNull(),
+  appointmentId: text("appointment_id").unique(),
+}, table => [
+  check("personal_rentals_price", sql`${table.priceCents} > 0`),
+  check("personal_rentals_status", sql`${table.status} IN ('pending','approved','declined','withdrawn')`),
+  index("personal_rentals_dates").on(table.end, table.start),
+]);

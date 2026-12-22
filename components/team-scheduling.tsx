@@ -26,6 +26,7 @@ import { AssignmentDialog } from "@/components/scheduling/assignment-dialog";
 import { AssignmentOffer } from "@/components/scheduling/assignment-offer";
 import { date, future, initialPeriod, type ScheduleConfirmationChange } from "@/components/scheduling/shared";
 
+import { PersonalRentals } from "@/components/scheduling/personal-rentals";
 import { RentalRequestList, StudioCalendar } from "@/components/scheduling/studio-calendar";
 import type { RentalWorkRequest } from "@/lib/team-api";
 import { EmployeeScheduleToolbar, EmployeeScheduleWeek } from "@/components/scheduling/employee-schedule";
@@ -86,6 +87,7 @@ export function TeamSchedulingPage({ userId, isOwner, token, onSetup, calendarSy
     {ownerHome && <OwnerDailyActions schedule={schedule} loading={loading} onOpen={openWork} onSchedule={ownerHome.onSchedule} />}
     {home && <EmployeeHome userId={userId} schedule={schedule} loading={loading} options={home} onBlockTime={() => openBlockTime()} renderOffer={assignmentCard} onOpenRental={id => setDetailId(rentalAlertTargetId(id))} />}
     {!isHome && !availabilityOnly && !isOwner && <EmployeeScheduleToolbar view={scheduleTab} onView={setScheduleTab} onAvailability={onAvailability ?? (() => openBlockTime())} />}
+    {!isHome && !availabilityOnly && schedule && <PersonalRentals schedule={schedule} owner={isOwner} busy={busy || needsRefresh} mutate={mutate} now={now} />}
     {!availabilityOnly && token && <UploadBookingPicker token={token} />}
     {!isHome && !availabilityOnly && !isOwner && scheduleTab === "past" && <>{pastContent}<article className="schedule-panel"><h3>Past offers & responses</h3>{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).length ? <div className="schedule-history employee-past-offers">{visibleAssignments.filter(a => !["pending", "accepted"].includes(a.status) || !future(a.end)).slice(-50).reverse().map(a => <div key={a.id}><span>{date(a.start)} · {a.title}</span><span className="schedule-status">{a.status === "accepted" && a.ownerConfirmation ? "Confirmed by Smooth" : a.status}</span>
           <AppointmentUpload booking={schedule?.appointments.find(booking => booking.id === a.appointmentId && Date.parse(booking.start) === Date.parse(a.start))} now={now} compact/>

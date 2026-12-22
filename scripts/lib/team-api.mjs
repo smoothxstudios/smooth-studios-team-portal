@@ -3,6 +3,16 @@ import { TEAM_API_URL } from "../../lib/team-schedule.mjs";
 import { calendarRecord, calendarKey } from "../../lib/sync-records.mjs";
 import { syncRecords } from "./incremental-sync.mjs";
 
+export async function approvedPersonalRentals(ownerPassword, send = fetch) {
+  const token = await teamToken(ownerPassword, "sync");
+  const response = await send(`${TEAM_API_URL}/sync/personal-rentals`, {
+    headers: { authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(30_000),
+  });
+  const data = response.ok ? await response.json() : null;
+  if (!Array.isArray(data?.quotes)) throw new Error("Personal rental prices could not load. Existing deductions were preserved.");
+  return data.quotes;
+}
+
 export async function syncTeamSchedule(rentals, ownerPassword, calendarConfiguration, calendarReadAt, studioBusy) {
   const token = await teamToken(ownerPassword, "sync");
   async function request(path, data) {
@@ -19,7 +29,7 @@ export async function syncTeamSchedule(rentals, ownerPassword, calendarConfigura
   // quoted price, paid-online amount and setup answers for the assigned team.
   // Stripe identifiers, credentials, admin links and raw descriptions stay out.
   const appointments = rentals.map(r => calendarRecord({ id: r.id, title: r.title, studioRoom: r.studioRoom, customer: r.customer ?? "",
-    teamRenterId: r.teamRenterId, rentalDeductionWaived: r.rentalDeductionWaived, ownerAccepted: r.ownerAccepted, start: r.start, end: r.end, priceCents: r.priceCents, fullyPaid: r.fullyPaid,
+    teamRenterId: r.teamRenterId, personalRentalId: r.personalRentalId, rentalDeductionWaived: r.rentalDeductionWaived, ownerAccepted: r.ownerAccepted, start: r.start, end: r.end, priceCents: r.priceCents, fullyPaid: r.fullyPaid,
     paidOnlineCents: r.paidOnlineCents, rentalDetails: r.rentalDetails ?? "", acceptedEmployeeIds: r.assignedEmployeeIds,
     calendarInvitations: r.calendarInvitations ?? [] }));
   const synced = await syncRecords({ request, prefix: '/sync', records: appointments, key: calendarKey, field: 'appointments', commitData: { studioBusy },
