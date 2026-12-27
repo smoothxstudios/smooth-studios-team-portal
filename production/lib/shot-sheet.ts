@@ -1,6 +1,7 @@
 import {PDFDocument,PDFFont,PDFPage,rgb,type PDFImage,type RGB} from 'pdf-lib';
 import {dateLabel} from './production';
-import {timeLabel,type Project,type Shot} from './shot-list';
+import {timeLabel,type Project} from './shot-list';
+import {compareStoryOrder} from './shot-order';
 import type {PdfOptions} from './project-pdf';
 import {categoryTitle} from './export-model';
 
@@ -11,8 +12,7 @@ const W=792,H=612,M=28,WIDTH=W-2*M,BOTTOM=52,PAD=6;
 const ink=rgb(.12,.18,.26),muted=rgb(.36,.42,.50),blue=rgb(.21,.32,.48),line=rgb(.76,.80,.85);
 
 export function orderedShots(project:Project,order:PdfOptions['shotOrder']='shooting'){
- const scene=(a:Shot,b:Shot)=>a.scene.localeCompare(b.scene,undefined,{numeric:true})||a.number.localeCompare(b.number,undefined,{numeric:true});
- return [...project.shots].sort((a,b)=>order==='scene'?scene(a,b):(a.order||Infinity)-(b.order||Infinity)||scene(a,b));
+ return [...project.shots].sort((a,b)=>order==='scene'?compareStoryOrder(a,b):(a.order||Infinity)-(b.order||Infinity)||compareStoryOrder(a,b));
 }
 
 /** A continuous, landscape shooting sheet. Long rows continue with their shot ID and table headings repeated. */

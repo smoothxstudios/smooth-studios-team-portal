@@ -82,5 +82,5 @@ export function SmoothDashboard() {
   };
 
   if (!payload) return <LoginScreen onUnlock={unlock} profiles={profiles} />;
-  return <DashboardRefreshProvider><FeatureBoundary><DashboardView dark={dark} onRefresh={refreshSnapshot} onLogout={() => { sessionEpoch.current++; snapshotReader.current = null; void disableTeamPush(schedulingToken).catch(() => {}); setPayload(null); setSessionPassword(""); setSchedulingToken(""); }} payload={payload} sessionPassword={sessionPassword} schedulingToken={schedulingToken} setDark={setDark} /></FeatureBoundary></DashboardRefreshProvider>;
+  return <DashboardRefreshProvider><FeatureBoundary><DashboardView key={payload.user.id} dark={dark} onRefresh={refreshSnapshot} onLogout={() => { sessionEpoch.current++; snapshotReader.current = null; void disableTeamPush(schedulingToken).catch(() => {}); setPayload(null); setSessionPassword(""); setSchedulingToken(""); }} payload={payload} sessionPassword={sessionPassword} schedulingToken={schedulingToken} setDark={setDark} /></FeatureBoundary></DashboardRefreshProvider>;
 }

@@ -1,11 +1,16 @@
 import type {Shot} from './shot-list';
 
-const storyOrder=(a:Shot,b:Shot)=>a.number.localeCompare(b.number,undefined,{numeric:true})||a.order-b.order;
+export function compareStoryOrder(a: Shot, b: Shot) {
+  return a.scene.localeCompare(b.scene, undefined, { numeric: true })
+    || a.number.localeCompare(b.number, undefined, { numeric: true });
+}
+
+const withinSceneOrder=(a:Shot,b:Shot)=>a.number.localeCompare(b.number,undefined,{numeric:true})||a.order-b.order;
 
 /** Move one shot in filming order and give every shot a distinct position. */
 export function placeShotAtOrder(shots:Shot[],incoming:Shot):Shot[]{
  if(!Number.isSafeInteger(incoming.order)||incoming.order<1||incoming.order>100000)throw new Error('Use a whole shooting order of 1 or higher.');
- const ordered=shots.filter(s=>s.id!==incoming.id).slice().sort((a,b)=>a.order-b.order||a.scene.localeCompare(b.scene,undefined,{numeric:true})||storyOrder(a,b)||a.id.localeCompare(b.id));
+ const ordered=shots.filter(s=>s.id!==incoming.id).slice().sort((a,b)=>a.order-b.order||a.scene.localeCompare(b.scene,undefined,{numeric:true})||withinSceneOrder(a,b)||a.id.localeCompare(b.id));
  ordered.splice(Math.min(incoming.order-1,ordered.length),0,incoming);
  return ordered.map((s,i)=>({...s,order:i+1}));
 }
@@ -22,14 +27,14 @@ export function placeShotAtNumber(shots:Shot[],incoming:Shot):Shot[]{
   throw new Error('Use a whole shot number of 1 or higher.');
  }
  const remaining=shots.filter(s=>s.id!==shot.id);
- const sceneShots=remaining.filter(s=>s.scene.trim()===shot.scene).sort(storyOrder);
+ const sceneShots=remaining.filter(s=>s.scene.trim()===shot.scene).sort(withinSceneOrder);
  const index=Math.min(position-1,sceneShots.length);
  sceneShots.splice(index,0,shot);
  const updates=new Map<string,Shot>();
  const renumber=(items:Shot[])=>items.forEach((s,i)=>updates.set(s.id,{...s,number:String(i+1)}));
  renumber(sceneShots);
  if(previous&&previous.scene.trim()!==shot.scene){
-  renumber(remaining.filter(s=>s.scene.trim()===previous.scene.trim()).sort(storyOrder));
+  renumber(remaining.filter(s=>s.scene.trim()===previous.scene.trim()).sort(withinSceneOrder));
  }
  // Keep an explicitly edited filming order. Otherwise place the moved shot next to
  // its new scene neighbor, so default table/storyboard/PDF ordering follows the move.

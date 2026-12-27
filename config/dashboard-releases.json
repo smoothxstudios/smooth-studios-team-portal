@@ -1,6 +1,17 @@
 {
-  "currentVersion": "2.67.0",
+  "currentVersion": "2.67.1",
   "releases": [
+    {
+      "id": "2026-12-26-dashboard-maintenance",
+      "version": "2.67.1",
+      "date": "2026-12-26",
+      "category": "Maintenance",
+      "title": "Less repeated work in both dashboards",
+      "changes": [
+        "Studio calculates payout totals and monthly figures together. Pay rules and existing balances stay the same.",
+        "Production reuses scene counts and shooting order limits as you search and filter shots."
+      ]
+    },
     {
       "id": "2026-12-22-personal-studio-rentals",
       "version": "2.67.0",
