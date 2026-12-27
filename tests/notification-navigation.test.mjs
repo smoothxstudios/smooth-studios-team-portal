@@ -3,7 +3,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { MessageChannel } from 'node:worker_threads';
-import { attachNotificationMessages, isNotificationHash } from '../lib/notification-navigation.mjs';
+import { attachNotificationMessages, dashboardViewForHash, isNotificationHash } from '../lib/notification-navigation.mjs';
 
 test('a warm notification tap routes even when the hash is unchanged; a locked page retains it', () => {
   const messages = new EventTarget(), win = new EventTarget();
@@ -51,4 +51,19 @@ test('service worker focuses and explicitly routes a warm app, with URL fallback
   assert.equal(actions.filter(([kind]) => kind === 'navigate').length, 0);
   accepts = false; await tap('settings');
   assert.deepEqual(actions.at(-1), ['navigate', scope + '#settings']);
+});
+
+test('notification links, guide aliases and owner-only views resolve to the right dashboard page', () => {
+  const routes = {
+    '#alerts': 'alerts', '#settings': 'settings', '#availability': 'availability', '#payouts': 'payouts',
+    '#scheduling': 'scheduling', '#daily-quiz': 'overview', '#creative-work': 'creative',
+    '#guidelines': 'guide', '#guidelines-questions': 'guide',
+  };
+  for (const owner of [false, true]) {
+    for (const [hash, page] of Object.entries(routes)) assert.equal(dashboardViewForHash(hash, owner), page);
+    assert.equal(dashboardViewForHash('#appointments', owner), owner ? 'rentals' : undefined);
+    assert.equal(dashboardViewForHash('#event-planner', owner), owner ? 'planner' : undefined);
+    assert.equal(dashboardViewForHash('#unknown', owner), undefined);
+    assert.equal(dashboardViewForHash('#setup-team', owner), undefined);
+  }
 });

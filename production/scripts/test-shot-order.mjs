@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-await build({entryPoints:['lib/shot-order.ts','lib/shot-list.ts'],bundle:true,platform:'node',format:'esm',outdir:'.work/shot-order-test'});
+await build({entryPoints:['lib/shot-order.ts','lib/shot-list.ts','lib/shot-filters.ts'],bundle:true,platform:'node',format:'esm',outdir:'.work/shot-order-test'});
 const {placeShotAtNumber,placeShotAtOrder}=await import('../.work/shot-order-test/shot-order.js');
 const {blankShot}=await import('../.work/shot-order-test/shot-list.js');
 const shots=Array.from({length:14},(_,i)=>({...blankShot(),number:String(i+1),order:i+1,description:'Action '+(i+1),references:[{id:'reference-'+i,name:'Frame '+i,caption:'Keep this reference'}],values:{notes:'Saved notes '+i},status:i===5?'Complete':'Planned'}));
@@ -42,3 +42,40 @@ const legacy={...shots[0],number:'1A'};assert.equal(placeShotAtNumber([legacy],{
 for(const number of ['','0','-1','1.5','1A','9007199254740992'])assert.throws(()=>placeShotAtNumber(shots,{...fresh,number}),/whole shot number/);
 assert.deepEqual(shots,before,'Reordering never mutates the open project before Save succeeds.');
 console.log('Shot numbering checks passed: 14 to 10, moving later, insertion at occupied numbers, end placement, leading zeros, cross-scene moves, gap closure, preserved IDs/content, explicit filming order, and invalid positions.');
+
+const {
+  DEFAULT_SHOT_FILTERS: defaults, STORY_ORDER, SHOOTING_ORDER,
+  selectShots, hasShotFilters, summarizeShots,
+} = await import('../.work/shot-order-test/shot-filters.js');
+
+const coverage = [
+  { ...shots[0], scene: '10', number: '1', status: 'Skipped', duration: 99, values: { location: 'Park' } },
+  { ...shots[1], scene: '2', number: '11', status: 'Complete', duration: 8, values: { location: 'Alley', gear: 'Blue gel' } },
+  { ...shots[2], scene: '2', number: '3', duration: 3, values: { location: 'Alley' } },
+  { ...shots[3], scene: '10', number: '2', duration: 5, values: {} },
+];
+const original = structuredClone(coverage);
+const selected = (patch, order = STORY_ORDER) =>
+  selectShots(coverage, { ...defaults, ...patch }, order).map(shot => shot.order);
+assert.deepEqual(selected({}), [3, 2, 1, 4]);
+assert.deepEqual(selected({}, SHOOTING_ORDER), [1, 2, 3, 4]);
+assert.deepEqual(selected({ scene: '2', query: 'bLuE', location: 'Alley', status: 'Complete', priority: coverage[1].priority }), [2]);
+assert.deepEqual(selected({ query: 'Blue', location: 'Park' }), []);
+assert.deepEqual(selected({ query: 'Action 3' }), [3]);
+assert.deepEqual(selected({ query: '11' }), [2]);
+assert.deepEqual(selected({ priority: 'unavailable' }), []);
+assert.deepEqual(selected({ status: 'Skipped' }), [1]);
+assert.equal(hasShotFilters(defaults), false);
+for (const key of Object.keys(defaults)) assert.equal(hasShotFilters({ ...defaults, [key]: 'other' }), true);
+const details = summarizeShots([coverage[2], coverage[0], coverage[3], coverage[1]]);
+assert.deepEqual(details.scenes, ['2', '10']);
+assert.deepEqual(details.locations, ['Alley', 'Park']);
+assert.equal(details.sceneCounts.get('2'), 2);
+assert.equal(details.completed, 1);
+assert.equal(details.duration, 16);
+assert.equal(details.firstShotId, coverage[0].id);
+assert.equal(details.lastShotId, coverage[3].id);
+assert.equal(summarizeShots([]).firstShotId, undefined);
+assert.equal(summarizeShots([]).duration, 0);
+assert.deepEqual(coverage, original);
+console.log('Shot filters, search, scene counts, duration and project-wide move limits passed.');
